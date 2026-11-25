@@ -192,7 +192,7 @@ export function Landing() {
           {/* CTAs */}
           <div className="landing-hero-ctas">
             <Link to="/signup" className="landing-cta-primary hover-lift">
-              <span>Start Free 14-Day Trial</span>
+              <span>Start Free 7-Day Trial</span>
               <ArrowRightIcon size={18} />
             </Link>
             <a href="#console" className="landing-cta-secondary hover-lift">
