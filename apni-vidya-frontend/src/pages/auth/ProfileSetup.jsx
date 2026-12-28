@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { POST } from '../../utils/api';
 import { ROLE_HOME } from '../../utils/constants';
-import { GraduationCapIcon, ArrowRightIcon } from '../../components/common/Icons';
+import { BrandMark, ArrowRightIcon } from '../../components/common/Icons';
 import edtechBg from '../../assets/edtech_auth_bg.jpg';
 import './Auth.css';
 import './ProfileSetup.css';
@@ -82,7 +82,7 @@ export function ProfileSetup() {
             {/* Header */}
             <div className="profile-setup-card-header">
               <div className="profile-setup-icon">
-                <GraduationCapIcon size={30} color="#fff" />
+                <BrandMark size={30} />
               </div>
               <h2>Complete Your Profile</h2>
               <p>Please fill in your details to get started with Apni Vidya</p>

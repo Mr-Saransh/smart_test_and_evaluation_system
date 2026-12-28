@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { POST } from '../../utils/api';
 import { validatePassword, passwordStrength } from '../../utils/helpers';
 import { ROLE_HOME } from '../../utils/constants';
-import { GraduationCapIcon, ArrowRightIcon } from '../../components/common/Icons';
+import { BrandMark, ArrowRightIcon } from '../../components/common/Icons';
 import edtechBg from '../../assets/edtech_auth_bg.jpg';
 import './Auth.css';
 
@@ -63,7 +63,7 @@ export function ChangePassword() {
       <div style={{ width: '100%', maxWidth: 460, margin: '0 auto', padding: '24px 16px', position: 'relative', zIndex: 1 }}>
         <Link to="/" className="mobile-auth-header" style={{ display: 'flex', marginBottom: 16 }}>
           <div className="logo-badge">
-            <GraduationCapIcon size={26} color="#fff" />
+            <BrandMark size={26} />
           </div>
           <div className="logo-text">Apni Vidya</div>
         </Link>

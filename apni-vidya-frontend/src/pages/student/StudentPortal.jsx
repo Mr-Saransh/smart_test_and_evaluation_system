@@ -1,3 +1,4 @@
+import { LatestAnalytics } from '../../components/dashboard/StudentAnalytics';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { GET, POST } from '../../utils/api';
@@ -23,7 +24,7 @@ function Progress({ report, parent, compact, ranking }) {
           </div>
         ))
       ) : (
-        <p className="muted">No topics here yet. A topic needs three answered questions to be classified.</p>
+        <p className="muted">No clear pattern yet. Topics appear when the accuracy interval falls entirely above or below 50%.</p>
       )}
     </section>
   );
@@ -56,6 +57,7 @@ function Progress({ report, parent, compact, ranking }) {
           </div>
         </div>
       )}
+      {!compact && !ranking && rows.length > 0 && <LatestAnalytics result={rows[0]} studentId={student.id} />}
       {!!upcoming?.length && !ranking && (
         <section className="card">
           <h2>Upcoming paper exams</h2>
@@ -72,11 +74,11 @@ function Progress({ report, parent, compact, ranking }) {
         {rows.length ? (
           <>
             {rows.slice(0, compact ? 3 : 10).map((r, i) => (
-              <Link className="exam-row" key={i} to={'/report/' + r.test_id + '?student_id=' + student.id}>
+              <Link className="exam-row" key={i} to={'/report/' + r.test_id + '?student_id=' + student.id + '&attempt=' + r.attempt_number}>
                 <div>
                   <strong>{r.title}</strong>
                   <small>
-                    {formatDate(r.submitted_at)} · {r.exam_type === 'omr' ? 'OMR' : 'Online'} · Review answers
+                    {formatDate(r.submitted_at)} · {r.exam_type === 'omr' ? 'OMR' : 'CBT #' + r.attempt_number} · Review answers
                     and mistakes
                   </small>
                 </div>
@@ -100,8 +102,8 @@ function Progress({ report, parent, compact, ranking }) {
       </section>
       {!ranking && (
         <div className="exam-columns">
-          {topics('Needs revision', swot.weaknesses)}
-          {topics('Strengths', swot.strengths)}
+          {topics('Across tests · Needs revision', swot.weaknesses)}
+          {topics('Across tests · Strengths', swot.strengths)}
         </div>
       )}
     </article>

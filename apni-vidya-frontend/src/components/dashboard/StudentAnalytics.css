@@ -1,0 +1,48 @@
+.assessment-report-page { overflow-wrap:anywhere }
+.assessment-report-page .card { min-width:0 }
+.student-analytics {
+  font-size:14px; line-height:1.55; overflow-wrap:anywhere; color:var(--text-primary);
+  padding:clamp(14px,2vw,24px); margin:16px 0 24px; background:var(--bg-surface);
+  border:1px solid var(--border-light); border-radius:18px; container-type:inline-size;
+  font-variant-numeric:tabular-nums; min-width:0;
+}
+.student-analytics :is(h2,h3,p,ul) { margin:0; padding:0; line-height:1.5; color:inherit }
+.student-analytics h2 { font-weight:750; font-size:19px }
+.student-analytics h3 { font-size:16px; margin-bottom:6px }
+.student-analytics p,.student-analytics small { color:var(--text-secondary); margin-top:6px }
+.student-analytics .sa-heading,.sa-metrics span { display:flex; gap:8px; align-items:center }
+.sa-heading>svg,.sa-metrics svg { color:var(--color-primary); flex:none }
+.sa-heading>b { white-space:nowrap; flex:none; font-size:12px; margin-left:auto; background:var(--color-primary-bg); color:var(--color-primary); padding:4px 10px; border-radius:7px }
+.sa-metrics,.sa-pair { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:18px 0 }
+.sa-metrics>div,.sa-guide { padding:15px; border-radius:12px; background:var(--bg-subtle); break-inside:avoid }
+.sa-metrics span { font-weight:650; font-size:13px }
+.sa-metrics strong { display:block; font-size:clamp(20px,3cqw,28px); margin-top:5px; letter-spacing:-.04em }
+.sa-metrics small { display:block; font-size:12px }
+.sa-pair { grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px; border-top:1px solid var(--border-light); padding-top:16px }
+.sa-score,.sa-topic { display:grid; align-items:center; gap:10px; grid-template-columns:1fr 1fr 56px; font-size:13px; margin-top:10px; break-inside:avoid }
+.sa-score div { height:8px; background:var(--border-light); border-radius:5px; position:relative }
+.sa-score i { position:absolute; background:#84afff; border-radius:5px; height:100% }
+.sa-score:last-child i { background:#1067f7 }
+.sa-score b { text-align:right }
+.sa-guide { background:var(--color-primary-bg); margin-block:16px }
+.student-analytics ul { padding-left:18px }
+.student-analytics li+li { margin-top:6px }
+.sa-topic { grid-template-columns:1.2fr 1.5fr .55fr 1.2fr .9fr; border-top:1px solid var(--border-light); padding-top:10px }
+.sa-topic [data-label=strength] { color:#078264 }
+.sa-topic [data-label=weakness] { color:#ce4934 }
+.student-analytics summary { font-size:14px; font-weight:700; cursor:pointer; padding-block:8px }
+.student-analytics details+details { margin-top:12px; font-size:13px }
+@container (max-width:680px) {
+  .sa-metrics,.sa-topic { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+  .sa-pair { grid-template-columns:1fr; gap:16px }
+  .sa-metrics>div { padding:10px }
+  .sa-metrics span { font-size:12px; gap:5px }
+}
+@media print {
+  .assessment-report-page .no-print,body:has(.report-card-content) :is(#root,.modal-header,.modal-footer) { display:none!important }
+  body:has(.report-card-content),body:has(.report-card-content) :is(.modal-overlay,.modal-content,.modal-body) { position:static!important; display:block!important; height:auto!important; max-height:none!important; overflow:visible!important; padding:0!important; width:auto!important; max-width:none!important }
+  .assessment-report-page,.report-card-content { print-color-adjust:exact }
+  .student-analytics { container-type:normal; print-color-adjust:exact; color:black }
+  .sa-metrics,.sa-pair,.sa-guide { break-inside:avoid }
+  .student-analytics details::details-content { content-visibility:visible }
+}

@@ -84,6 +84,10 @@ export const CalendarIcon = (props) => (
   </IconWrapper>
 );
 
+export const BrandMark = ({ size = 26 }) => (
+  <img src="/favicon.svg" alt="" width={size} height={size} style={{ display: 'block', width: '100%', height: '100%', padding: '10%', background: 'white', borderRadius: 'inherit', objectFit: 'contain', boxSizing: 'border-box' }} />
+);
+
 export const GraduationCapIcon = (props) => (
   <IconWrapper {...props}>
     <path d="M22 10v6M2 10l10-5 10 5-10 5z" />

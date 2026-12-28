@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { GET, POST, toast } from '../../utils/api';
-import { GraduationCapIcon, CheckCircleIcon } from '../../components/common/Icons';
+import { CheckCircleIcon } from '../../components/common/Icons';
 
 export function EnrollmentForm() {
   const { slug } = useParams();
@@ -92,7 +92,7 @@ export function EnrollmentForm() {
       <div style={{ maxWidth: 520, margin: '0 auto' }}>
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
           <div className="fx" style={{ justifyContent: 'center', gap: 10, marginBottom: 12 }}>
-            <GraduationCapIcon size={28} color="var(--color-primary)" />
+            <img src="/favicon.svg" width="36" height="28" alt="" />
             <span style={{ fontSize: 20, fontWeight: 800, fontFamily: 'var(--font-heading)' }}>Apni Vidya</span>
           </div>
           <h1 style={{ fontSize: 24, fontWeight: 800, fontFamily: 'var(--font-heading)', marginBottom: 8 }}>

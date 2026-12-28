@@ -1113,8 +1113,8 @@ export function Tests() {
           studentId={selectedStudentForReport}
           isOpen={Boolean(selectedStudentForReport)}
           onClose={() => setSelectedStudentForReport(null)}
-          onOpenDetailReport={(testId, studentId) => {
-            window.open(`/report/${testId}?student_id=${studentId}`, '_blank');
+          onOpenDetailReport={(testId, studentId, attempt) => {
+            window.open(`/report/${testId}?student_id=${studentId}&attempt=${attempt}`, '_blank');
           }}
         />
       )}

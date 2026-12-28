@@ -1,3 +1,4 @@
+const { studentAnalytics } = require('../services/studentAnalytics');
 const {openAttempt,lockExam,finishAttempt}=require('../services/onlineAttempts');
 const db = require('../config/db');
 const { hasInstituteAccess, hasBatchAccess, getStudentForUser, hasStudentAccess } = require('../utils/access');
@@ -468,15 +469,20 @@ async function resultDetail(req, res, next) {
     const exam=(await db.query('SELECT exam_type,batch_id,institute_id FROM tests WHERE id=$1',[test_id])).rows[0]
     if(!exam || req.user.institute_id&&exam.institute_id!==req.user.institute_id || !(['teacher','institute_admin'].includes(req.user.role)?await hasBatchAccess(req.user,exam.batch_id):await hasStudentAccess(req.user,studentId)))return res.status(403).json({error:'Access denied'})
     if(exam.exam_type==='omr')return await require('./omr').report(req,res,studentId)
-    // Fetch latest submission for this student on this test
+    const attempt = req.query.attempt;
+    if (attempt !== undefined && (typeof attempt !== 'string' || !/^[1-9]\d{0,8}$/.test(attempt)))
+      return res.status(400).json({ error: 'Invalid attempt number' });
     const subQuery = await db.query(
-      `SELECT ts.*, u.full_name AS student_name
+      `SELECT ts.*, u.full_name AS student_name,
+              EXTRACT(EPOCH FROM a.finished_at - a.started_at)::float8 AS elapsed_sec
        FROM test_submissions ts
        JOIN students s ON ts.student_id = s.id
        JOIN users u ON s.user_id = u.id
-       WHERE ts.test_id = $1 AND ts.student_id = $2
+       LEFT JOIN online_attempts a ON a.test_id=ts.test_id AND a.student_id=ts.student_id
+         AND a.attempt_number=ts.attempt_number
+       WHERE ts.test_id = $1 AND ts.student_id = $2 AND ($3::int IS NULL OR ts.attempt_number=$3)
        ORDER BY ts.attempt_number DESC LIMIT 1`,
-      [test_id, studentId]
+      [test_id, studentId, attempt ?? null]
     );
 
     if (subQuery.rows.length === 0) {
@@ -498,6 +504,9 @@ async function resultDetail(req, res, next) {
 
     let correct = 0, wrong = 0, skipped = 0;
     const questions = qQuery.rows.map(q => {
+      if (q.type === 'subjective') {
+        return { ...q, student_answer: sub.answers?.[q.id], status: 'written', marks_earned: sub.subjective_marks?.[q.id] ?? null };
+      }
       const ans = (sub.answers && sub.answers[q.id] !== undefined && sub.answers[q.id] !== null)
         ? Number(sub.answers[q.id])
         : null;
@@ -527,84 +536,20 @@ async function resultDetail(req, res, next) {
       };
     });
 
-    const attempted = correct + wrong;
-    const accuracy = attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
-    const percentage = sub.max_marks > 0 ? Math.round((sub.score / sub.max_marks) * 100) : 0;
-    const avgTimeSec = questions.length > 0 ? Math.round(((sub.time_taken_min || 1) * 60) / questions.length) : 0;
-
-    // Subject & Topic breakdown
-    const subjectBreakdown = {};
-    const topicBreakdown = {};
-
-    questions.forEach(q => {
-      const subj = q.subject || 'General';
-      if (!subjectBreakdown[subj]) subjectBreakdown[subj] = { subject: subj, total: 0, correct: 0, wrong: 0, skipped: 0 };
-      subjectBreakdown[subj].total++;
-      if (q.status === 'correct') subjectBreakdown[subj].correct++;
-      else if (q.status === 'wrong') subjectBreakdown[subj].wrong++;
-      else subjectBreakdown[subj].skipped++;
-
-      if (q.topic) {
-        if (!topicBreakdown[q.topic]) topicBreakdown[q.topic] = { topic: q.topic, total: 0, correct: 0, wrong: 0 };
-        topicBreakdown[q.topic].total++;
-        if (q.status === 'correct') topicBreakdown[q.topic].correct++;
-        else if (q.status === 'wrong') topicBreakdown[q.topic].wrong++;
-      }
-    });
-
-    // Generate Deterministic Learning Insights (Rule-Based Heuristics)
-    const insights = [];
-
-    // Accuracy heuristic
-    if (accuracy >= 85) {
-      insights.push({
-        type: 'strength',
-        title: 'Outstanding Accuracy',
-        message: `You maintained an exceptional accuracy of ${accuracy}%, demonstrating high subject precision.`
-      });
-    } else if (accuracy < 50 && attempted > 0) {
-      insights.push({
-        type: 'warning',
-        title: 'Accuracy Focus Needed',
-        message: `Your accuracy was ${accuracy}%. Review options carefully before submitting to minimize penalties.`
-      });
+    const objective = questions.filter(q => q.status !== 'written');
+    const analytics = await studentAnalytics(db, test, sub, questions);
+    if (req.query.summary === '1') return res.set('Cache-Control', 'no-store').json({ analytics });
+    const percentage = analytics.series.at(-1)?.score ?? null;
+    const subjects = new Map();
+    for (const q of objective) {
+      const subject = q.subject || 'General';
+      if (!subjects.has(subject)) subjects.set(subject, { subject, total: 0, correct: 0, wrong: 0, skipped: 0 });
+      const row = subjects.get(subject);
+      row.total++;
+      row[q.status]++;
     }
-
-    // Pacing heuristic
-    if (avgTimeSec < 25 && questions.length >= 5) {
-      insights.push({
-        type: 'tip',
-        title: 'Pacing Check',
-        message: `Average time of ${avgTimeSec}s per question indicates fast answering. Ensure you double-check calculations.`
-      });
-    } else if (avgTimeSec > 120) {
-      insights.push({
-        type: 'tip',
-        title: 'Time Management',
-        message: `Average time was ${avgTimeSec}s per question. Practice timed problem sets to boost speed.`
-      });
-    }
-
-    // Topic mastery insights
-    const strongTopics = Object.values(topicBreakdown).filter(t => t.total >= 2 && (t.correct / t.total) >= 0.75);
-    const weakTopics = Object.values(topicBreakdown).filter(t => t.total >= 2 && (t.correct / t.total) < 0.5);
-
-    if (strongTopics.length > 0) {
-      insights.push({
-        type: 'strength',
-        title: 'Strong Concept Mastery',
-        message: `Excellent performance in: ${strongTopics.map(t => t.topic).join(', ')}.`
-      });
-    }
-    if (weakTopics.length > 0) {
-      insights.push({
-        type: 'improvement',
-        title: 'Recommended Revision Areas',
-        message: `Focus revision on: ${weakTopics.map(t => t.topic).join(', ')}.`
-      });
-    }
-
-    res.json({
+    res.set('Cache-Control', 'no-store').json({
+      analytics,
       test: {
         id: test.id,
         title: test.title,
@@ -630,18 +575,17 @@ async function resultDetail(req, res, next) {
         correct,
         wrong,
         skipped,
-        accuracy,
-        avg_time_sec: avgTimeSec
+        accuracy: analytics.accuracy,
+        avg_time_sec: analytics.speed
       },
-      subject_breakdown: Object.values(subjectBreakdown).map(s => ({
+      subject_breakdown: [...subjects.values()].map(s => ({
         ...s,
-        accuracy: s.total > 0 ? Math.round((s.correct / s.total) * 100) : 0
+        accuracy: s.correct + s.wrong ? Math.round(100 * s.correct / (s.correct + s.wrong)) : null
       })),
-      topic_breakdown: Object.values(topicBreakdown).map(t => ({
-        ...t,
-        accuracy: t.total > 0 ? Math.round((t.correct / t.total) * 100) : 0
+      topic_breakdown: analytics.topics.map(t => ({
+        topic: t.name, total: t.total, correct: t.correct, wrong: t.attempted - t.correct, accuracy: t.accuracy
       })),
-      insights,
+      insights: analytics.guidance.map(message => ({ type: 'tip', title: 'Practice', message })),
       questions
     });
   } catch (err) { next(err); }
@@ -916,7 +860,7 @@ async function studentReportCard(req, res, next) {
               ROUND(100.0 * ts.score / NULLIF(ts.max_marks, 0), 1) AS percentage
        FROM test_submissions ts
        JOIN tests t ON ts.test_id = t.id
-       WHERE ts.student_id = $1
+       WHERE ts.student_id = $1 AND t.is_published
        ORDER BY ts.submitted_at DESC`,
       [student_id]
     );
@@ -926,7 +870,7 @@ async function studentReportCard(req, res, next) {
 
     let avgScorePct = 0;
     let highestScorePct = 0;
-    let avgTimeMin = 0;
+    let avgTimeMin = null;
 
     if (testsTaken > 0) {
       const totalPct = testHistory.reduce((sum, t) => sum + Number(t.percentage || 0), 0);

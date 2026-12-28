@@ -1,18 +1,10 @@
+import { StudentAnalytics } from '../../components/dashboard/StudentAnalytics';
 import {Report} from '../../omr/Results'
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { GET, toast } from '../../utils/api';
-import {
-  CheckCircleIcon,
-  XCircleIcon,
-  HelpCircleIcon,
-  ClockIcon,
-  TrendingUpIcon,
-  TrophyIcon,
-  DownloadIcon,
-  SparklesIcon
-} from '../../components/common/Icons';
-import { getScoreColor, formatDate } from '../../utils/helpers';
+import { DownloadIcon } from '../../components/common/Icons';
+import { formatDate } from '../../utils/helpers';
 import { SkeletonCard, SkeletonTable } from '../../components/common/Skeleton';
 import { useAuth } from '../../context/AuthContext';
 
@@ -26,7 +18,7 @@ export function DetailedReport() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all'); // 'all' | 'correct' | 'wrong' | 'skipped'
 
-  const handleBack = () => {
+  const handleBack = useCallback(() => {
     // If opened in a new tab / window with no history
     if (window.history.length <= 1) {
       if (user?.role === 'student') navigate('/student/tests');
@@ -52,20 +44,31 @@ export function DetailedReport() {
       else if (user?.role === 'parent') navigate('/parent');
       else navigate('/admin/tests');
     }
-  };
+  }, [navigate, user?.role]);
 
   useEffect(() => {
-    const sId = searchParams.get('student_id');
-    const path = sId ? `/tests/${test_id}/result-detail?student_id=${sId}` : `/tests/${test_id}/result-detail`;
-
-    GET(path)
-      .then(setReport)
+    const params = new URLSearchParams();
+    for (const key of ['student_id','attempt']) {
+      if (searchParams.has(key)) params.set(key, searchParams.get(key));
+    }
+    let active = true;
+    setLoading(true);
+    setReport(null);
+    setFilter('all');
+    GET(`/tests/${test_id}/result-detail?${params}`)
+      .then(data => {
+        if (active) setReport(data.omr ? data : {
+          ...data, questions: data.questions.map((q, index) => ({ ...q, number: index + 1 })),
+        });
+      })
       .catch(err => {
+        if (!active) return;
         toast(err.message || 'Failed to load detailed assessment report');
         handleBack();
       })
-      .finally(() => setLoading(false));
-  }, [test_id, searchParams]);
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [test_id, searchParams, handleBack]);
 
   const filteredQuestions = useMemo(() => {
     if (!report?.questions) return [];
@@ -93,7 +96,7 @@ export function DetailedReport() {
   if (!report) return null;
   if(report.omr)return <Report r={report} back={handleBack}/>;
 
-  const { test, submission, stats, subject_breakdown, insights, questions } = report;
+  const { test, submission, stats, analytics, questions } = report;
 
   const handlePrint = () => {
     window.print();
@@ -103,7 +106,7 @@ export function DetailedReport() {
     <div className="animate-fade-in assessment-report-page" style={{ padding: '24px 20px 60px 20px', maxWidth: 1000, margin: '0 auto' }}>
       
       {/* Top Action Bar */}
-      <div className="fxb" style={{ marginBottom: 20 }}>
+      <div className="fxb no-print" style={{ marginBottom: 20, flexWrap: 'wrap', gap: 8 }}>
         <button className="btn bs" onClick={handleBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           ← {user?.role === 'student' ? 'Back to Assessments' : 'Back to Tests'}
         </button>
@@ -132,94 +135,20 @@ export function DetailedReport() {
               {submission.score} <span style={{ fontSize: '1.25rem', opacity: 0.75 }}>/ {submission.max_marks}</span>
             </div>
             <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4 }}>
-              {submission.percentage}% &bull; Rank #{submission.rank || '-'}
+              {submission.percentage == null ? "—" : submission.percentage + "%"} &bull; Rank #{submission.rank || '-'}
             </div>
           </div>
         </div>
       </div>
 
-      {/* 4 Stats Cards */}
-      <div className="g4" style={{ marginBottom: 24 }}>
-        <div className="card sc" style={{ background: '#ecfdf5', border: '1px solid #a7f3d0' }}>
-          <div className="muted" style={{ fontWeight: 700, color: '#047857', fontSize: 11, textTransform: 'uppercase' }}>Accuracy Rate</div>
-          <div className="sn" style={{ color: '#059669', fontSize: '2rem' }}>{stats.accuracy}%</div>
-        </div>
-        <div className="card sc" style={{ background: '#eff6ff', border: '1px solid #bfdbfe' }}>
-          <div className="muted" style={{ fontWeight: 700, color: '#1d4ed8', fontSize: 11, textTransform: 'uppercase' }}>Correct Answers</div>
-          <div className="sn" style={{ color: '#2563eb', fontSize: '2rem' }}>{stats.correct}</div>
-        </div>
-        <div className="card sc" style={{ background: '#fef2f2', border: '1px solid #fecaca' }}>
-          <div className="muted" style={{ fontWeight: 700, color: '#b91c1c', fontSize: 11, textTransform: 'uppercase' }}>Incorrect Answers</div>
-          <div className="sn" style={{ color: '#dc2626', fontSize: '2rem' }}>{stats.wrong}</div>
-        </div>
-        <div className="card sc" style={{ background: 'var(--bg-subtle)' }}>
-          <div className="muted" style={{ fontWeight: 700, fontSize: 11, textTransform: 'uppercase' }}>Skipped</div>
-          <div className="sn" style={{ fontSize: '2rem' }}>{stats.skipped}</div>
-        </div>
-      </div>
+      <StudentAnalytics data={analytics} />
 
-      {/* Subject Breakdown & Time Efficiency */}
-      <div className="g2" style={{ alignItems: 'stretch', marginBottom: 24 }}>
-        {/* Subject Mastery */}
-        <div className="card" style={{ padding: 20 }}>
-          <h3 className="h3" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <TrendingUpIcon size={18} /> Subject & Concept Mastery
-          </h3>
-          <div className="fx" style={{ flexDirection: 'column', gap: 12 }}>
-            {(subject_breakdown || []).map((s, idx) => (
-              <div key={idx}>
-                <div className="fxb" style={{ fontSize: 13, marginBottom: 4 }}>
-                  <span style={{ fontWeight: 600 }}>{s.subject}</span>
-                  <span style={{ fontWeight: 700, color: getScoreColor(s.accuracy) }}>
-                    {s.correct} / {s.total} ({s.accuracy}%)
-                  </span>
-                </div>
-                <div style={{ width: '100%', height: 8, background: 'var(--bg-subtle)', borderRadius: 4, overflow: 'hidden' }}>
-                  <div style={{ height: '100%', width: `${s.accuracy}%`, background: getScoreColor(s.accuracy), borderRadius: 4 }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Time Efficiency */}
-        <div className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', justifyContent: 'center', background: 'var(--bg-surface)' }}>
-          <div className="fx" style={{ gap: 12, alignItems: 'center', marginBottom: 12 }}>
-            <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'var(--color-primary-bg)', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <ClockIcon size={24} />
-            </div>
-            <div>
-              <div className="muted" style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>Speed & Time Management</div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 800 }}>{stats.avg_time_sec} Seconds</div>
-            </div>
-          </div>
-          <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, margin: 0 }}>
-            Total time taken: <strong>{submission.time_taken_min} minute(s)</strong> across {stats.total_questions} questions.
-          </p>
-        </div>
-      </div>
-
-      {/* Deterministic Learning Insights */}
-      {insights && insights.length > 0 && (
-        <div className="card" style={{ padding: 20, marginBottom: 28, background: 'var(--bg-surface)', borderLeft: '4px solid var(--color-primary)' }}>
-          <h3 className="h3" style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <SparklesIcon size={18} color="var(--color-primary)" /> Assessment Learning Insights
-          </h3>
-          <div className="fx" style={{ flexDirection: 'column', gap: 10 }}>
-            {insights.map((item, idx) => (
-              <div key={idx} className="fx" style={{ gap: 10, alignItems: 'flex-start' }}>
-                <span style={{ fontSize: 16 }}>
-                  {item.type === 'strength' ? '🌟' : item.type === 'warning' ? '⚠️' : '💡'}
-                </span>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-primary)' }}>{item.title}</div>
-                  <div className="muted" style={{ fontSize: 13 }}>{item.message}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {report.subject_breakdown?.length > 1 && <div className="card" style={{marginBottom: 20}}>
+        <h2 className="h2">Subject accuracy</h2>
+        {report.subject_breakdown.map(row => <p key={row.subject}>
+          <strong>{row.subject}</strong> · {row.correct} correct · {row.wrong} incorrect · {row.skipped} skipped · {row.accuracy == null ? 'No attempts' : row.accuracy + '% accuracy'}
+        </p>)}
+      </div>}
 
       {/* Question-by-Question Detailed Review */}
       <div>
@@ -227,7 +156,7 @@ export function DetailedReport() {
           <h2 className="h2" style={{ marginBottom: 0 }}>Question-wise Detailed Review</h2>
           
           {/* Question Filter Badges */}
-          <div className="fx" style={{ gap: 6 }}>
+          <div className="fx" style={{ gap: 6, flexWrap: "wrap" }}>
             {[
               { id: 'all', label: `All (${questions.length})` },
               { id: 'correct', label: `Correct (${stats.correct})` },
@@ -247,11 +176,11 @@ export function DetailedReport() {
         </div>
 
         {/* Question Cards List */}
-        <div className="fx" style={{ flexDirection: 'column', gap: 16 }}>
-          {filteredQuestions.map((q, idx) => {
+        <div className="fx" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 16 }}>
+          {filteredQuestions.map((q) => {
             const isCorrect = q.status === 'correct';
             const isWrong = q.status === 'wrong';
-            const isSkipped = q.status === 'skipped';
+            const written = q.status === 'written';
 
             const borderCol = isCorrect ? 'var(--color-success)' : isWrong ? 'var(--color-error)' : 'var(--border-light)';
             const statusBg = isCorrect ? '#d1fae5' : isWrong ? '#fee2e2' : 'var(--bg-subtle)';
@@ -268,15 +197,15 @@ export function DetailedReport() {
                 }}
               >
                 {/* Question Card Header */}
-                <div className="fxb" style={{ marginBottom: 12 }}>
+                <div className="fxb" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
                   <div className="fx" style={{ gap: 10, alignItems: 'center' }}>
-                    <span style={{ fontWeight: 800, fontSize: 14 }}>Question {q.position}</span>
+                    <span style={{ fontWeight: 800, fontSize: 14 }}>Question {q.number}</span>
                     <span className="badge" style={{ background: statusBg, color: statusFg, fontWeight: 700 }}>
-                      {isCorrect ? '✓ Correct' : isWrong ? '✗ Incorrect' : '— Skipped'}
+                      {isCorrect ? '✓ Correct' : isWrong ? '✗ Incorrect' : written ? 'Written' : '— Skipped'}
                     </span>
                   </div>
                   <span className="badge" style={{ background: 'var(--bg-subtle)', fontWeight: 700 }}>
-                    {isCorrect ? `+${q.marks_earned} Marks` : isWrong ? `${q.marks_earned} Marks` : '0 Marks'}
+                    {isCorrect ? `+${q.marks_earned} Marks` : isWrong ? `${q.marks_earned} Marks` : written ? (q.marks_earned == null ? 'Awaiting grade' : q.marks_earned + ' Marks') : '0 Marks'}
                   </span>
                 </div>
 
@@ -286,8 +215,9 @@ export function DetailedReport() {
                 </p>
 
                 {/* Options Review Grid */}
-                {q.options && Array.isArray(q.options) && (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
+                {written && <p>Response · {String(q.student_answer ?? 'No answer')}</p>}
+                {!written && Array.isArray(q.options) && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(240px,100%),1fr))', gap: 10, marginBottom: 14 }}>
                     {q.options.map((opt, oIdx) => {
                       const isStudentChoice = q.student_answer === oIdx;
                       const isCorrectChoice = q.correct_index === oIdx;
@@ -314,7 +244,7 @@ export function DetailedReport() {
                             borderRadius: 8,
                             background: optBg,
                             border: optBorder,
-                            display: 'flex',
+                            display: 'flex', flexWrap: 'wrap',
                             alignItems: 'center',
                             gap: 8,
                             fontSize: 13

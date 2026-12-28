@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { GraduationCapIcon, AwardIcon } from '../../components/common/Icons';
+import { AwardIcon } from '../../components/common/Icons';
 import { getScoreColor } from '../../utils/helpers';
 
 export function Portfolio() {
@@ -122,7 +122,7 @@ export function Portfolio() {
         {/* Footer */}
         <div style={{ textAlign: 'center', marginTop: 32, padding: 16 }}>
           <div className="fx" style={{ justifyContent: 'center', gap: 8 }}>
-            <GraduationCapIcon size={16} color="var(--text-tertiary)" />
+            <img src="/favicon.svg" width="36" height="16" alt="" />
             <span className="muted" style={{ fontSize: 12 }}>Powered by Apni Vidya</span>
           </div>
         </div>

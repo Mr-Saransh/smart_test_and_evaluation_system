@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { POST } from '../../utils/api';
-import { GraduationCapIcon, ArrowRightIcon, ShieldIcon } from '../../components/common/Icons';
+import { BrandMark, ArrowRightIcon, ShieldIcon } from '../../components/common/Icons';
 import edtechBg from '../../assets/edtech_auth_bg.jpg';
 import './Auth.css';
 
@@ -39,7 +39,7 @@ export function ForgotPassword() {
         <div className="auth-left">
           <Link to="/" className="auth-brand" style={{ textDecoration: 'none' }}>
             <div className="auth-brand-icon">
-              <GraduationCapIcon size={26} color="#fff" />
+              <BrandMark size={26} />
             </div>
             <h1>Apni Vidya</h1>
           </Link>
@@ -63,7 +63,7 @@ export function ForgotPassword() {
           {/* Mobile Top Brand Header */}
           <Link to="/" className="mobile-auth-header">
             <div className="logo-badge">
-              <GraduationCapIcon size={26} color="#fff" />
+              <BrandMark size={26} />
             </div>
             <div className="logo-text">Apni Vidya</div>
           </Link>

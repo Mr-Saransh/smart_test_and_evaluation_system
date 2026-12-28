@@ -1,9 +1,10 @@
+import { LatestAnalytics } from './StudentAnalytics';
 import React, { useState, useEffect } from 'react';
 import { GET, toast } from '../../utils/api';
 import { Modal } from '../common/Modal';
 import { SkeletonCard, SkeletonTable } from '../common/Skeleton';
 import { getScoreColor, formatDate } from '../../utils/helpers';
-import { CheckCircleIcon, TrendingUpIcon, ClockIcon, TrophyIcon, DownloadIcon } from '../common/Icons';
+import { TrendingUpIcon, TrophyIcon, DownloadIcon } from '../common/Icons';
 
 export function StudentReportCardModal({ studentId, isOpen, onClose, onOpenDetailReport }) {
   const [data, setData] = useState(null);
@@ -11,14 +12,17 @@ export function StudentReportCardModal({ studentId, isOpen, onClose, onOpenDetai
 
   useEffect(() => {
     if (!isOpen || !studentId) return;
+    let active = true;
     setLoading(true);
     GET(`/tests/report-card/student/${studentId}`)
-      .then(setData)
+      .then(data => { if (active) setData(data); })
       .catch(err => {
+        if (!active) return;
         toast(err.message || 'Failed to load student report card');
         onClose();
       })
-      .finally(() => setLoading(false));
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [isOpen, studentId, onClose]);
 
   if (!isOpen) return null;
@@ -95,6 +99,8 @@ export function StudentReportCardModal({ studentId, isOpen, onClose, onOpenDetai
             </div>
           </div>
 
+          {data.test_history?.length > 0 && <LatestAnalytics result={data.test_history[0]} studentId={data.student.id} />}
+
           {/* Subject Performance Breakdown */}
           {data.subject_performance?.length > 0 && (
             <div>
@@ -123,7 +129,7 @@ export function StudentReportCardModal({ studentId, isOpen, onClose, onOpenDetai
             <h3 className="h3" style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
               <TrophyIcon size={18} /> Assessment History & Attempts
             </h3>
-            <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+            <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
               <table className="tbl">
                 <thead>
                   <tr>
@@ -139,7 +145,7 @@ export function StudentReportCardModal({ studentId, isOpen, onClose, onOpenDetai
                 <tbody>
                   {data.test_history?.map(t => (
                     <tr key={t.id}>
-                      <td style={{ fontWeight: 600 }}>{t.test_title} {t.exam_type==='omr'?'· OMR':''}</td>
+                      <td style={{ fontWeight: 600 }}>{t.test_title} {t.exam_type==='omr'?'· OMR':'· CBT #' + t.attempt_number}</td>
                       <td className="muted">{t.subject || 'General'}</td>
                       <td><strong>{t.score}</strong> / {t.max_marks}</td>
                       <td>
@@ -154,9 +160,9 @@ export function StudentReportCardModal({ studentId, isOpen, onClose, onOpenDetai
                           className="btn bd bsm"
                           onClick={() => {
                             if (onOpenDetailReport) {
-                              onOpenDetailReport(t.test_id, data.student.id);
+                              onOpenDetailReport(t.test_id, data.student.id, t.attempt_number);
                             } else {
-                              window.open(`/report/${t.test_id}?student_id=${data.student.id}`, '_blank');
+                              window.open(`/report/${t.test_id}?student_id=${data.student.id}&attempt=${t.attempt_number}`, '_blank');
                             }
                           }}
                         >

@@ -1,5 +1,5 @@
 import React from "react";
-import { GraduationCapIcon, LogOutIcon, FilterIcon } from "../common/Icons";
+import { BrandMark, LogOutIcon, FilterIcon } from "../common/Icons";
 
 export function Navbar({ user, logout, mobileOpen, setMobileOpen, roleLabel }) {
   const initials = user?.full_name
@@ -31,7 +31,7 @@ export function Navbar({ user, logout, mobileOpen, setMobileOpen, roleLabel }) {
               flexShrink: 0,
             }}
           >
-            <GraduationCapIcon size={16} color="#FFFFFF" />
+            <BrandMark size={16} />
           </div>
           <span style={{ fontWeight: 800, fontSize: 16, color: "#0F172A", letterSpacing: "-0.01em" }}>
             Apni Vidya

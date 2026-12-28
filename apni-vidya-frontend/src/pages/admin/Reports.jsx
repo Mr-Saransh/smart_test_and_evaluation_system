@@ -75,7 +75,8 @@ export function Reports() {
             <div>
               <div className="muted" style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>Batch comparison</div>
               <p className="muted" style={{ fontSize: 14 }}>
-                <a href="/admin/tests?omr=trends">Compare online and OMR results</a>
+                <a href="/admin/tests?omr=trends">Compare CBT and OMR results</a>
+                <br /><a href="/admin/students">Open a student report from the roster</a>
               </p>
             </div>
           </div>

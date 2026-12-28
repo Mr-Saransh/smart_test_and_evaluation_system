@@ -2,7 +2,7 @@ import {AccountId} from '../components/common/AccountId'
 import React, { useState, useEffect } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { GraduationCapIcon, LogOutIcon, SearchIcon, BellIcon } from '../components/common/Icons';
+import { BrandMark, LogOutIcon, SearchIcon, BellIcon } from '../components/common/Icons';
 import { NAV_ITEMS, ROLE_LABELS, MOBILE_NAV, ROLE_HOME, flatNavItems } from '../utils/constants';
 import { getInitials } from '../utils/helpers';
 import { TrialAlertBanner } from '../components/common/TrialAlertBanner';
@@ -83,7 +83,7 @@ export function DashboardLayout() {
         <div className="sidebar-header">
           <div className="sidebar-logo">
             <div className="sidebar-logo-icon">
-              <GraduationCapIcon size={18} color="#fff" />
+              <BrandMark size={18} />
             </div>
             <div>
               <div className="sidebar-logo-text">{institute?.name || "Apni Vidya"}</div>
@@ -168,7 +168,7 @@ export function DashboardLayout() {
             </button>
             <div className="fx" style={{ gap: 8 }}>
               <div className="sidebar-logo-icon" style={{ width: 30, height: 30, borderRadius: 'var(--radius-sm)' }}>
-                <GraduationCapIcon size={15} color="#fff" />
+                <BrandMark size={15} />
               </div>
               <span style={{ fontWeight: 800, fontSize: '1rem', letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>{institute?.name || "Apni Vidya"}</span>
             </div>

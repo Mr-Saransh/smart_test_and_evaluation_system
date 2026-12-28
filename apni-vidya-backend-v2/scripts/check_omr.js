@@ -189,7 +189,13 @@ async function main() {
   await action('publish', { revision: 4 });
   await action('publish', { revision: 4 });
   assert.equal((await sql('SELECT * FROM announcements WHERE title LIKE $1', ['%' + exam.title])).length, 1);
-  assert.equal((await api(4, detail)).score, 125);
+  const paperDetail = await api(4, detail);
+  assert.equal(paperDetail.score, 125);
+  assert.equal(paperDetail.analytics.speed, null);
+  assert.equal(paperDetail.analytics.total, 100);
+  assert.equal(paperDetail.analytics.peerCount, 1);
+  assert.equal(paperDetail.analytics.format, 'OMR');
+  assert.deepEqual(await api(4, detail + '?summary=1'), { analytics: paperDetail.analytics });
   assert.equal((await api(3, detail + '?student_id=' + a[4].student_id)).score, 125);
   assert.equal((await api(6, detail)).absent, true);
   const board = await api(4, 'leaderboard/mine');
@@ -206,6 +212,7 @@ async function main() {
   await api(2, 'dashboard/report/batch/' + batch);
   const home = await api(4, 'dashboard/student');
   assert.ok(home.performance.tests_taken > 0);
+  assert.equal(home.swot.weaknesses[0].accuracy, 0);
   const family = await api(3, 'dashboard/parent');
   assert.ok(family.children.some((r) => r.student.id === a[4].student_id));
   const published = (await staff(2)).exams.find((row) => row.id === id);
@@ -290,7 +297,22 @@ async function main() {
     'Passed attempt start, concurrency, reload, ownership, replay, duration and scheduled deadline',
   );
 
-  await api(4, 'tests/' + online.id + '/result-detail');
+  const reportPath = prefixOnline + '/result-detail';
+  const cbt = await api(4, reportPath + '?attempt=1');
+  assert.equal(cbt.analytics.format, 'CBT');
+  assert.equal(cbt.analytics.accuracy, 100);
+  assert.equal(cbt.analytics.peerMean, null);
+  assert.equal(cbt.analytics.readiness, 66.7);
+  assert.equal(cbt.analytics.change, 120);
+  assert.equal(cbt.analytics.approximate, false);
+  assert.deepEqual(await api(4, reportPath + '?summary=1'), { analytics: cbt.analytics });
+  await api(4, reportPath + '?attempt=2', null, 404);
+  await api(4, reportPath + '?attempt=0', null, 400);
+  await api(4, reportPath + '?student_id=' + a[5].student_id, null, 403);
+  await sql(`INSERT INTO test_submissions(test_id,student_id,answers,score,max_marks,attempt_number)
+     SELECT test_id,student_id,'{}'::jsonb,0,max_marks,2 FROM test_submissions WHERE test_id=$1`, [online.id]);
+  assert.equal((await api(4, reportPath)).submission.attempt_number, 2);
+  assert.equal((await api(4, reportPath + '?attempt=1')).submission.attempt_number, 1);
   console.log(
     'Passed identity, isolation, extraction, multi-page scans, receipts, publication, reports, ranking, regrade and online submission',
   );

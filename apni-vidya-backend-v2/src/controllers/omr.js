@@ -1,3 +1,4 @@
+const { studentAnalytics } = require('../services/studentAnalytics');
 const { z } = require('zod');
 const db = require('../config/db');
 const { hasBatchAccess } = require('../utils/access');
@@ -146,7 +147,7 @@ exports.trends = endpoint(({ query, inst, user, params }) =>
   SELECT ts.test_id,ts.student_id,ts.score,ts.max_marks,ts.rank,ts.attempt_number,false absent FROM test_submissions ts
   UNION ALL SELECT r.test_id,r.student_id,NULL,NULL,NULL,1,true FROM omr_roster r WHERE absent
  )
- SELECT t.*,u.full_name,u.public_id,s.id student_id,ts.score,ts.max_marks,ts.rank,ts.absent,
+ SELECT t.*,u.full_name,u.public_id,s.id student_id,ts.score,ts.max_marks,ts.rank,ts.attempt_number,ts.absent,
  round(ts.score*100/nullif(ts.max_marks,0),2) pct
  FROM published t JOIN results ts ON ts.test_id=t.id
  JOIN students s ON s.id=ts.student_id AND s.institute_id=t.institute_id JOIN users u ON u.id=s.user_id
@@ -509,7 +510,7 @@ exports.report = async (req, res, studentId) => {
   const { test_id } = req.params;
   const result = await db.query(
     select(
-      'r.full_name,r.absent,s.responses,s.paper_set,ts.rank,(SELECT avg(score) FROM test_submissions WHERE test_id=t.id) average,',
+      'r.full_name,r.absent,s.responses,s.paper_set,ts.rank,ts.submitted_at,(SELECT avg(score) FROM test_submissions WHERE test_id=t.id) average,',
     ) +
       ` JOIN omr_roster r ON r.test_id=t.id AND r.student_id=$2
  LEFT JOIN omr_scans s ON s.student_id=r.student_id AND s.test_id=t.id AND s.current
@@ -523,5 +524,9 @@ exports.report = async (req, res, studentId) => {
   const summary = { omr: true, title, subject, full_name, absent, rank, average, paper_set, version, date };
   if (absent) return res.json(summary);
   const { questions, counts, score, max } = grade(e, paper_set, e.responses, e.key);
-  res.set('Cache-Control', 'no-store').json({ ...summary, questions, counts, score, max });
+  const analytics = await studentAnalytics(db, e, {
+    student_id: studentId, score, max_marks: max, rank, submitted_at: e.submitted_at,
+  }, questions);
+  if (req.query.summary === '1') return res.set('Cache-Control', 'no-store').json({ analytics });
+  res.set('Cache-Control', 'no-store').json({ ...summary, questions, counts, score, max, analytics });
 };

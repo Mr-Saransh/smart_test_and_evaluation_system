@@ -887,8 +887,8 @@ export function Students() {
           studentId={selectedReportStudentId}
           isOpen={Boolean(selectedReportStudentId)}
           onClose={() => setSelectedReportStudentId(null)}
-          onOpenDetailReport={(testId, studentId) => {
-            window.open(`/report/${testId}?student_id=${studentId}`, '_blank');
+          onOpenDetailReport={(testId, studentId, attempt) => {
+            window.open(`/report/${testId}?student_id=${studentId}&attempt=${attempt}`, '_blank');
           }}
         />
       )}

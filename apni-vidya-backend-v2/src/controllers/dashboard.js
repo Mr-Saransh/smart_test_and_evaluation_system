@@ -1,3 +1,4 @@
+const { topicEvidence } = require('../services/studentAnalytics');
 const crypto = require('crypto');
 const db = require('../config/db');
 const { hasInstituteAccess, getStudentForUser, getStudentsForParent } = require('../utils/access');
@@ -14,33 +15,40 @@ async function buildStudentReport(studentId) {
   const student = studentRow.rows[0];
 
   const tests = await db.query(
-    `SELECT t.id test_id,t.exam_type,t.title, t.subject, ts.score, ts.max_marks, ts.rank, ts.submitted_at,
+    `SELECT t.id test_id,ts.attempt_number,t.exam_type,t.title, t.subject, ts.score, ts.max_marks, ts.rank, ts.submitted_at,
             ROUND(100.0 * ts.score / NULLIF(ts.max_marks,0), 1) AS percentage
      FROM test_submissions ts JOIN tests t ON ts.test_id = t.id
      WHERE ts.student_id = $1 AND t.is_published ORDER BY ts.submitted_at DESC`,
     [studentId],
   );
 
-  // Per-topic SWOT across every test this student has taken.
+  // Keep skipped responses out of accuracy. The scan distinguishes invalid
+  // marks from blanks even though both are null in the stored answer map.
   const topicRows = await db.query(
-    `SELECT coalesce(o.paper->(tq.position-1)->>'topic',q.topic) topic, q.subject,
-     CASE WHEN o.test_id IS NULL THEN q.correct_index ELSE ascii(substr(k.answers,tq.position,1))-65 END AS correct_index, q.id AS qid, ts.answers
-     FROM test_submissions ts
-     JOIN tests t ON ts.test_id = t.id
-     JOIN test_questions tq ON tq.test_id = t.id
-     JOIN questions q ON tq.question_id = q.id
-     LEFT JOIN omr_exams o ON o.test_id=t.id LEFT JOIN omr_keys k ON k.test_id=o.test_id AND k.version=o.version
-     WHERE ts.student_id = $1 AND t.is_published`,
+    `SELECT coalesce(nullif(q.topic,''),nullif(q.chapter,''),q.subject,t.subject) AS topic,
+            ts.answers->>q.id::text AS answer, q.correct_index
+     FROM test_submissions ts JOIN tests t ON t.id=ts.test_id
+     JOIN test_questions tq ON tq.test_id=t.id JOIN questions q ON q.id=tq.question_id
+     WHERE ts.student_id=$1 AND t.is_published AND t.exam_type='online' AND q.type='mcq'
+     UNION ALL
+     SELECT coalesce(nullif(o.paper->((item->>'i')::int)->>'topic',''),t.subject),
+            CASE substr(scan.responses,ord::int,1)
+              WHEN '-' THEN NULL WHEN 'X' THEN 'invalid'
+              ELSE item->'order'->>(ascii(substr(scan.responses,ord::int,1))-65) END,
+            ascii(substr(k.answers,(item->>'i')::int+1,1))-65
+     FROM omr_scans scan JOIN tests t ON t.id=scan.test_id
+     JOIN omr_exams o ON o.test_id=t.id JOIN omr_keys k ON k.test_id=t.id AND k.version=o.version
+     CROSS JOIN LATERAL jsonb_array_elements(o.mapping->scan.paper_set::text) WITH ORDINALITY AS m(item,ord)
+     WHERE scan.student_id=$1 AND scan.current AND t.is_published AND o.stage='Published'`,
     [studentId],
   );
   const topics = Object.create(null);
   for (const r of topicRows.rows) {
-    const key = r.topic || r.subject;
+    const key = r.topic || 'General';
     if (!topics[key]) topics[key] = { topic: key, attempts: 0, correct: 0 };
-    const ans = r.answers ? r.answers[r.qid] : undefined;
-    if (ans === undefined || ans === null) continue;
+    if (r.answer == null) continue;
     topics[key].attempts++;
-    if (ans === r.correct_index) topics[key].correct++;
+    if (Number(r.answer) === r.correct_index) topics[key].correct++;
   }
   const swot = Object.values(topics)
     .map((t) => {
@@ -48,7 +56,7 @@ async function buildStudentReport(studentId) {
       return {
         topic: t.topic,
         accuracy,
-        flag: t.attempts < 3 ? 'insufficient' : accuracy < 50 ? 'needs_revision' : 'strong',
+        flag: topicEvidence(t.correct, t.attempts).label,
       };
     })
     .sort((a, b) => a.accuracy - b.accuracy);
@@ -73,8 +81,8 @@ async function buildStudentReport(studentId) {
       recent_tests: tests.rows.slice(0, 10),
     },
     swot: {
-      strengths: swot.filter((t) => t.flag === 'strong'),
-      weaknesses: swot.filter((t) => t.flag === 'needs_revision'),
+      strengths: swot.filter((t) => t.flag === 'strength'),
+      weaknesses: swot.filter((t) => t.flag === 'weakness'),
     },
   };
 }

@@ -1,5 +1,5 @@
 import React from "react";
-import { GraduationCapIcon, CloseIcon } from "../common/Icons";
+import { BrandMark, CloseIcon } from "../common/Icons";
 
 export function Sidebar({ items = [], view, setView, mobileOpen, setMobileOpen, roleLabel }) {
   return (
@@ -26,7 +26,7 @@ export function Sidebar({ items = [], view, setView, mobileOpen, setMobileOpen, 
               color: "#FFFFFF",
             }}
           >
-            <GraduationCapIcon size={20} color="#FFFFFF" />
+            <BrandMark size={20} />
           </div>
           <div>
             <div style={{ fontWeight: 800, fontSize: 16, color: "#FFFFFF", letterSpacing: "-0.01em" }}>

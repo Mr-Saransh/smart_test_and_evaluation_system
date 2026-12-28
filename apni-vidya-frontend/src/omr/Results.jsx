@@ -1,3 +1,4 @@
+import { StudentAnalytics } from '../components/dashboard/StudentAnalytics';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GET, toast } from '../utils/api';
@@ -83,7 +84,7 @@ function topics(items) {
   }
   return [...groups.values()].sort((a, b) => a.correct / a.total - b.correct / b.total);
 }
-function Topics({ groups, plan }) {
+function Topics({ groups }) {
   return (
     <>
       <h3>Topic performance</h3>
@@ -97,28 +98,12 @@ function Topics({ groups, plan }) {
           t.blank,
           t.invalid,
           t.total === t.blank ? '—' : fmt((t.correct * 100) / (t.total - t.blank)) + '%',
-          <span>
+          <span key={t.topic}>
             <meter min="0" max={t.total} value={t.correct} /> {fmt((t.correct * 100) / t.total)}%
           </span>,
         ])}
       />
-      {plan && (
-        <>
-          <h3>Study plan</h3>
-          {groups.map((t) => (
-            <p key={t.topic}>
-              <strong>{t.topic}</strong> ·{' '}
-              {t.total < 3
-                ? 'Too few questions to judge. Try three more examples.'
-                : t.correct / t.total < 0.5
-                  ? 'Priority revision. Review each missed question below, then solve five similar problems.'
-                  : t.correct / t.total < 0.8
-                    ? 'Practice. Redo skipped and incorrect items without notes tomorrow.'
-                    : 'Strong on this paper. Review again in a week.'}
-            </p>
-          ))}
-        </>
-      )}
+
     </>
   );
 }
@@ -188,7 +173,7 @@ export function Results({ e, rows, tab }) {
             rows={data.map((row, i) =>
               row.map((v, k) =>
                 k === 1 && e.stage === 'Published' ? (
-                  <Link to={'/report/' + e.id + '?student_id=' + rows[i].student_id}>{v}</Link>
+                  <Link key={rows[i].student_id} to={'/report/' + e.id + '?student_id=' + rows[i].student_id}>{v}</Link>
                 ) : (
                   v
                 ),
@@ -254,14 +239,14 @@ export function Report({ r, back }) {
               {r.score} / {r.max} · {fmt(r.counts.percentage)}%
             </h2>
             <p>
-              Rank {r.rank} · Batch average {fmt(r.average)} · Accuracy {fmt(r.counts.accuracy)}%
+              Rank {r.rank} · Batch average {fmt(r.average)}
             </p>
             <p>
               {r.counts.correct} correct · {r.counts.incorrect} incorrect · {r.counts.blank} blank ·{' '}
               {r.counts.invalid} invalid
             </p>
-            <Topics groups={topics(r.questions)} plan />
           </div>
+          <StudentAnalytics data={r.analytics} />
           <div className="panel">
             <h2>Question review · Set {r.paper_set}</h2>
             {r.questions.map((q, i) => (
@@ -411,7 +396,13 @@ export function Trends() {
       <button className="no-print" onClick={() => csv([header, ...data])}>
         CSV
       </button>
-      <Table head={header} rows={data} />
+      <Table head={header} rows={data.map((row, i) => {
+        const test = shown[i];
+        const url = '/report/' + test.id + '?student_id=' + test.student_id + '&attempt=' + test.attempt_number;
+        return row.map((cell, col) => col === 5
+          ? <Link key={url} to={url}>{cell}{test.exam_type === 'online' && ' · #' + test.attempt_number}</Link>
+          : cell);
+      })} />
     </div>
   );
 }
