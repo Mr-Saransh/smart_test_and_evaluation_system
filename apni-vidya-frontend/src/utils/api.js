@@ -3,7 +3,7 @@
    file uploads, and auto-logout on 401
    ═══════════════════════════════════════════════ */
 
-const REAL_API = import.meta.env.VITE_API_URL || '';
+const REAL_API = import.meta.env.VITE_API_URL || '/api';
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 /* ─── Global toast bus ─── */
@@ -42,7 +42,7 @@ async function realApi(path, opts = {}) {
 
   const r = await fetch(`${REAL_API}${path}`, fetchOpts);
 
-  if (r.status === 401) {
+  if (r.status === 401 && token && token===localStorage.getItem('av2_token')) {
     if (!path.includes('/auth/login') && !path.includes('/auth/change-password')) {
       triggerAuthExpired();
       throw new Error('Session expired. Please sign in again.');
@@ -50,7 +50,7 @@ async function realApi(path, opts = {}) {
   }
 
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || 'Request failed');
+  if (!r.ok) throw Object.assign(new Error(d.error || 'Request failed'),{status:r.status});
   return d;
 }
 
@@ -107,43 +107,6 @@ function loadRazorpay() {
   });
 }
 
-export async function payNow(feeRecordId, onDone) {
-  let order;
-  try {
-    order = await POST('/payments/order', { fee_record_id: feeRecordId });
-  } catch {
-    return;
-  }
-
-  try {
-    await loadRazorpay();
-  } catch (e) {
-    toast(e.message);
-    return;
-  }
-
-  const rzp = new window.Razorpay({
-    key: order.key_id,
-    amount: order.amount,
-    currency: order.currency,
-    order_id: order.order_id,
-    name: 'Apni Vidya',
-    description: order.fee && order.fee.title,
-    handler: async (resp) => {
-      try {
-        await POST('/payments/verify', {
-          razorpay_order_id: resp.razorpay_order_id,
-          razorpay_payment_id: resp.razorpay_payment_id,
-          razorpay_signature: resp.razorpay_signature,
-        }, 'Payment successful');
-        if (onDone) onDone();
-      } catch { /* error already toasted */ }
-    },
-    theme: { color: '#4f46e5' },
-  });
-  rzp.open();
-}
-
 export async function payBatchSubscription(batchId, type, additionalCapacity, onDone) {
   let order;
   try {
@@ -174,7 +137,7 @@ export async function payBatchSubscription(batchId, type, additionalCapacity, on
           razorpay_signature: resp.razorpay_signature,
         }, 'Subscription payment successful');
         if (onDone) onDone(true);
-      } catch { 
+      } catch {
         if (onDone) onDone(false);
       }
     },
@@ -210,7 +173,7 @@ export async function payInstituteSubscription(instituteId, onDone) {
     amount: order.amount,
     currency: order.currency,
     order_id: order.order_id,
-    name: 'Apni Vidya LMS',
+    name: 'Apni Vidya',
     description: `Monthly Subscription (${order.student_count || 0} Students × ₹${order.rate_per_student || 80})`,
     handler: async (resp) => {
       try {
@@ -220,7 +183,7 @@ export async function payInstituteSubscription(instituteId, onDone) {
           razorpay_signature: resp.razorpay_signature,
         }, 'Subscription activated successfully!');
         if (onDone) onDone(true, verifyRes);
-      } catch (err) { 
+      } catch (err) {
         if (onDone) onDone(false, err);
       }
     },
@@ -233,4 +196,3 @@ export async function payInstituteSubscription(instituteId, onDone) {
   });
   rzp.open();
 }
-

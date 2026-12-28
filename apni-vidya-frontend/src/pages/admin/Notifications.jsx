@@ -14,7 +14,7 @@ export function Notifications() {
   const [log, sL] = useState([]);
   const [busy, sBy] = useState("");
   const [f, sF] = useState({ channel: "whatsapp", batch_id: "", audience: "all", message: "" });
-  
+
   const ld = useCallback(async () => {
     if (inst) sL(await GET(`/notifications/${inst.id}`).catch(() => []));
   }, [inst]);
@@ -36,19 +36,7 @@ export function Notifications() {
     }
   };
 
-  const remind = async (kind) => {
-    sBy(kind);
-    const r = await POST(`/notifications/${kind}-reminders/${inst.id}`, { channel: f.channel }).catch(() => null);
-    sBy("");
-    if (r) {
-      toast(r.total ? `${kind === "fee" ? "Fee" : "Planner"} reminders: sent ${r.sent} of ${r.total}` : `No ${kind} reminders due`, "success");
-      ld();
-    }
-  };
-
   const catColor = {
-    fee_reminder: ['#FFFBEB', '#F59E0B'],
-    planner_reminder: ['#EFF6FF', '#2563EB'],
     announcement: ['#ECFDF5', '#10B981'],
     custom: ["#F8FAFC", "#64748B"]
   };
@@ -61,9 +49,9 @@ export function Notifications() {
           <p className="page-subtitle">Send SMS / WhatsApp to students and parents</p>
         </div>
       </div>
-      
-      <div className="g2" style={{ alignItems: "flex-start", gap: 16, marginBottom: 24 }}>
-        <div className="card" style={{ flex: 1, minWidth: 320, padding: 24 }}>
+
+      <div style={{marginBottom:24}}>
+        <div className="card" style={{ flex: 1, minWidth: 0, padding: 24 }}>
           <h3 className="h3" style={{ marginBottom: 20 }}>Send a message</h3>
           <div className="g3" style={{ marginBottom: 16 }}>
             <div className="field">
@@ -97,19 +85,9 @@ export function Notifications() {
             {busy === "send" ? "Sending…" : "Send now"}
           </button>
         </div>
-        
-        <div className="card" style={{ flex: "0 0 320px", padding: 24 }}>
-          <h3 className="h3" style={{ marginBottom: 12 }}>Automated reminders</h3>
-          <p className="muted" style={{ fontSize: 13, marginBottom: 24, lineHeight: 1.5 }}>Dispatch to everyone with a pending item, on the selected channel.</p>
-          <button className="btn bs w-full" style={{ justifyContent: "center", marginBottom: 12, height: 44 }} onClick={() => remind("fee")} disabled={busy === "fee"}>
-            {busy === "fee" ? "Sending…" : "Send fee reminders"}
-          </button>
-          <button className="btn bs w-full" style={{ justifyContent: "center", height: 44 }} onClick={() => remind("planner")} disabled={busy === "planner"}>
-            {busy === "planner" ? "Sending…" : "Send planner reminders"}
-          </button>
-        </div>
+
       </div>
-      
+
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border-light)' }}>
           <h3 className="h3">Dispatch log</h3>

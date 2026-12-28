@@ -5,11 +5,10 @@ const { authenticate, authorize } = require('../middleware/auth');
 
 router.post('/', authenticate, authorize('institute_admin'), batch.create);
 router.get('/mine', authenticate, batch.listMine);
-router.get('/all/:institute_id', authenticate, batch.listAll);
+router.get('/all/:institute_id', authenticate, authorize('institute_admin'), batch.listAll);
 router.get('/details/:id', authenticate, batch.getDetails);
 router.get('/:institute_id', authenticate, batch.list);
 router.put('/:id', authenticate, authorize('institute_admin'), batch.update);
-router.put('/:id/meet-link', authenticate, authorize('institute_admin', 'teacher'), batch.updateMeetLink);
 router.delete('/:id/permanent', authenticate, authorize('institute_admin'), batch.permanentRemove);
 router.delete('/:id', authenticate, authorize('institute_admin'), batch.remove);
 

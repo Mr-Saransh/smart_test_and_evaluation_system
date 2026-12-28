@@ -9,25 +9,23 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [institute, setInstitute] = useState(null);
 
+  const [failure, setFailure] = useState(false);
   useEffect(() => {
-    if (token) {
-      GET('/auth/me')
-        .then(async (u) => {
-          setUser(u);
-          try {
-            const inst = await GET('/institutes/mine');
-            setInstitute(inst);
-          } catch { /* institute not yet created */ }
-          setLoading(false);
-        })
-        .catch(() => {
-          logout();
-          setLoading(false);
-        });
-    } else {
-      setLoading(false);
+    let current=true
+    if(!token){setLoading(false);return}
+    async function restore(){
+      try{
+        const u=await GET('/auth/me')
+        let inst=null
+        if(u.role!=='super_admin'){
+          try{inst=await GET('/institutes/mine')}catch(e){if(e.status!==404)throw e}
+        }
+        if(current){setUser(u);setInstitute(inst);setLoading(false)}
+      }catch(e){if(current && e.status!==401)setFailure(true)}
     }
-  }, [token]);
+    restore()
+    return ()=>{current=false}
+  },[token]);
 
   useEffect(() => {
     const unsub = onAuthExpired(() => logout());
@@ -36,13 +34,13 @@ export function AuthProvider({ children }) {
 
   const login = (newUser, newToken) => {
     localStorage.setItem('av2_token', newToken);
-    setToken(newToken);
+    setLoading(newToken!==token);setFailure(false);setToken(newToken);
     setUser(newUser);
   };
 
   const logout = () => {
     localStorage.removeItem('av2_token');
-    setToken(null);
+    setFailure(false);setToken(null);
     setUser(null);
     setInstitute(null);
   };
@@ -55,6 +53,7 @@ export function AuthProvider({ children }) {
     setInstitute(inst);
   };
 
+  if(failure)return <div className="card">Unable to restore this session. <button onClick={()=>location.reload()}>Retry</button> <button onClick={logout}>Sign out</button></div>
   return (
     <AuthContext.Provider value={{
       user, token, loading, institute,

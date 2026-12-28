@@ -1,10 +1,12 @@
 const db = require('../config/db');
+const fields = 'id, institute_id, name, description, start_date, end_date, is_active, capacity, teacher_id, payment_status, valid_until, created_at, updated_at, deferred_capacity';
+const batchFields = fields.split(', ').map(name => 'b.'+name).join(', ');
 const { hasInstituteAccess } = require('../utils/access');
 const { sendBatchSubscriptionReceipt } = require('../services/email');
 
 async function create(req, res, next) {
   try {
-    const { institute_id, name, description, start_date, end_date, meet_link, capacity, teacher_id } = req.body;
+    const { institute_id, name, description, start_date, end_date, capacity, teacher_id } = req.body;
 
     if (!institute_id || !name) {
       return res.status(400).json({ error: 'institute_id and name are required' });
@@ -19,12 +21,13 @@ async function create(req, res, next) {
       return res.status(403).json({ error: 'Not authorized for this institute' });
     }
 
+    if(teacher_id&&!(await db.query('SELECT id FROM teachers WHERE id=$1 AND institute_id=$2',[teacher_id,institute_id])).rowCount)return res.status(403).json({error:'Invalid teacher'})
     const result = await db.query(
-      `INSERT INTO batches (institute_id, name, description, start_date, end_date, meet_link, capacity, payment_status, teacher_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'active', $8)
-       RETURNING *`,
+      `INSERT INTO batches (institute_id, name, description, start_date, end_date, capacity, payment_status, teacher_id)
+       VALUES ($1, $2, $3, $4, $5, $6, 'active', $7)
+       RETURNING ${fields}`,
       [
-        institute_id, name, description || null, start_date || null, end_date || null, meet_link || null, 
+        institute_id, name, description || null, start_date || null, end_date || null,
         capacity || null, teacher_id || null
       ]
     );
@@ -46,7 +49,7 @@ async function listMine(req, res, next) {
       }
 
       const result = await db.query(
-        `SELECT b.*, 
+        `SELECT ${batchFields},
                 i.name as institute_name,
                 (SELECT COUNT(*) FROM students s WHERE s.batch_id = b.id) as student_count
          FROM batches b
@@ -59,24 +62,7 @@ async function listMine(req, res, next) {
         return res.json([]);
       }
 
-      // Attach today's timetable slots for this batch if any
-      const todayIdx = ((new Date().getDay() + 6) % 7); // Monday = 0, Sunday = 6
-      const slots = await db.query(
-        `SELECT ts.*, u.full_name as teacher_name
-         FROM timetable_slots ts
-         LEFT JOIN teachers t ON ts.teacher_id = t.id
-         LEFT JOIN users u ON t.user_id = u.id
-         WHERE ts.batch_id = $1 AND ts.day_of_week = $2
-         ORDER BY ts.start_time ASC`,
-        [student.batch_id, todayIdx]
-      );
-
-      const batchesWithSlots = result.rows.map(batch => ({
-        ...batch,
-        today_slots: slots.rows || []
-      }));
-
-      return res.json(batchesWithSlots);
+      return res.json(result.rows);
     } else if (req.user.role === 'parent') {
       const kids = await getStudentsForParent(req.user.id);
       if (!kids || kids.length === 0) return res.json([]);
@@ -85,7 +71,7 @@ async function listMine(req, res, next) {
       if (batchIds.length === 0) return res.json([]);
 
       const result = await db.query(
-        `SELECT b.*, 
+        `SELECT ${batchFields},
                 i.name as institute_name,
                 (SELECT COUNT(*) FROM students s WHERE s.batch_id = b.id) as student_count
          FROM batches b
@@ -95,16 +81,16 @@ async function listMine(req, res, next) {
       );
       return res.json(result.rows);
     } else if (req.user.role === 'teacher') {
-      const t = await db.query('SELECT id, institute_id FROM teachers WHERE user_id = $1', [req.user.id]);
+      const t = await db.query('SELECT id, institute_id FROM teachers WHERE user_id = $1 AND ($2::uuid IS NULL OR institute_id=$2)', [req.user.id,req.user.institute_id||null]);
       if (t.rows.length === 0) return res.json([]);
       const teacherId = t.rows[0].id;
       const instId = t.rows[0].institute_id;
       const result = await db.query(
-        `SELECT DISTINCT b.*, 
+        `SELECT DISTINCT ${batchFields},
                 (SELECT COUNT(*) FROM students s WHERE s.batch_id = b.id) as student_count,
                 u.full_name as assigned_teacher_name
          FROM batches b
-         LEFT JOIN timetable_slots ts ON ts.batch_id = b.id AND ts.teacher_id = $1
+         LEFT JOIN batch_faculty ts ON ts.batch_id = b.id AND ts.teacher_id = $1
          LEFT JOIN teachers t2 ON b.teacher_id = t2.id
          LEFT JOIN users u ON t2.user_id = u.id
          WHERE b.institute_id = $2 AND b.is_active = true
@@ -114,11 +100,11 @@ async function listMine(req, res, next) {
       );
       return res.json(result.rows);
     } else if (req.user.role === 'institute_admin') {
-      const inst = await db.query('SELECT id FROM institutes WHERE admin_id = $1', [req.user.id]);
+      const inst = await db.query('SELECT id FROM institutes WHERE admin_id = $1 AND ($2::uuid IS NULL OR id=$2)', [req.user.id,req.user.institute_id||null]);
       if (inst.rows.length === 0) return res.json([]);
       const instId = inst.rows[0].id;
       const result = await db.query(
-        `SELECT b.*, (SELECT COUNT(*) FROM students s WHERE s.batch_id = b.id) as student_count
+        `SELECT ${batchFields}, (SELECT COUNT(*) FROM students s WHERE s.batch_id = b.id) as student_count
          FROM batches b
          WHERE b.institute_id = $1 AND b.is_active = true
          ORDER BY b.created_at DESC`,
@@ -142,15 +128,17 @@ async function list(req, res, next) {
     }
 
     const result = await db.query(
-      `SELECT b.*, 
+      `SELECT ${batchFields},
               (SELECT COUNT(*) FROM students s WHERE s.batch_id = b.id) as student_count,
               u.full_name as assigned_teacher_name
        FROM batches b
        LEFT JOIN teachers t ON b.teacher_id = t.id
        LEFT JOIN users u ON t.user_id = u.id
        WHERE b.institute_id = $1 AND b.is_active = true
+         AND ($2::uuid IS NULL OR EXISTS(SELECT FROM teachers f WHERE f.institute_id=b.institute_id AND f.user_id=$2
+         AND (b.teacher_id=f.id OR EXISTS(SELECT FROM batch_faculty a WHERE a.teacher_id=f.id AND a.batch_id=b.id))))
        ORDER BY b.created_at DESC`,
-      [institute_id]
+      [institute_id,req.user.role==='teacher'?req.user.id:null]
     );
 
     res.json(result.rows);
@@ -162,7 +150,7 @@ async function list(req, res, next) {
 async function update(req, res, next) {
   try {
     const { id } = req.params;
-    const { name, description, start_date, end_date, is_active, meet_link } = req.body;
+    const { name, description, start_date, end_date, is_active, teacher_id } = req.body;
 
     const batchRes = await db.query(
       `SELECT b.* FROM batches b
@@ -175,7 +163,7 @@ async function update(req, res, next) {
     }
 
     const current = batchRes.rows[0];
-    
+
     // Prevent activating an unpaid batch
     if (is_active === true && current.payment_status === 'pending') {
       return res.status(403).json({ error: 'Cannot activate an unpaid batch. Please complete the payment first.' });
@@ -186,22 +174,39 @@ async function update(req, res, next) {
     const newStartDate = start_date !== undefined ? (start_date ? start_date : null) : current.start_date;
     const newEndDate = end_date !== undefined ? (end_date ? end_date : null) : current.end_date;
     const newIsActive = is_active !== undefined && is_active !== null ? Boolean(is_active) : current.is_active;
-    const newMeetLink = meet_link !== undefined ? (meet_link ? meet_link.trim() : null) : current.meet_link;
+    if(teacher_id && !(await db.query('SELECT id FROM teachers WHERE id=$1 AND institute_id=$2',[teacher_id,current.institute_id])).rowCount)return res.status(403).json({error:'Invalid teacher'})
     const newTeacherId = teacher_id !== undefined ? (teacher_id || null) : current.teacher_id;
 
+    const additional = req.body.additional_teachers;
+    if (additional !== undefined) {
+      if (!Array.isArray(additional) || additional.some(id => typeof id!=='string' || !require('zod').z.string().uuid().safeParse(id).success))
+        return res.status(400).json({error:'Invalid additional teachers'});
+      const count = await db.query('SELECT id FROM teachers WHERE institute_id=$1 AND id=ANY($2::uuid[])',[current.institute_id,additional]);
+      if(count.rowCount!==new Set(additional).size)return res.status(403).json({error:'Invalid teacher'});
+    }
+    // Change primary and additional access atomically. Omitted lists preserve current assignments.
     const result = await db.query(
-      `UPDATE batches 
+      `WITH changed AS (UPDATE batches
        SET name = $1,
            description = $2,
            start_date = $3,
            end_date = $4,
            is_active = $5,
-           meet_link = $6,
-           teacher_id = $7,
+           teacher_id = $6,
            updated_at = now()
-       WHERE id = $8
-       RETURNING *`,
-      [newName, newDescription, newStartDate, newEndDate, newIsActive, newMeetLink, newTeacherId, id]
+       WHERE id = $7
+       RETURNING ${fields}),
+       revoked AS (
+         DELETE FROM batch_faculty a USING changed b
+         WHERE a.batch_id=b.id AND $8::uuid[] IS NOT NULL
+           AND (a.teacher_id=b.teacher_id OR NOT (a.teacher_id=ANY($8::uuid[])))
+       ), assigned AS (
+         INSERT INTO batch_faculty(batch_id,teacher_id)
+         SELECT b.id,t.id FROM changed b JOIN teachers t ON t.institute_id=b.institute_id
+         WHERE t.id=ANY($8::uuid[]) AND t.id IS DISTINCT FROM b.teacher_id
+         ON CONFLICT DO NOTHING
+       ) SELECT * FROM changed`,
+      [newName,newDescription,newStartDate,newEndDate,newIsActive,newTeacherId,id,additional??null]
     );
 
     res.json(result.rows[0]);
@@ -234,7 +239,7 @@ async function remove(req, res, next) {
     }
 
     const result = await db.query(
-      `UPDATE batches SET is_active = false, updated_at = now() WHERE id = $1 RETURNING *`,
+      `UPDATE batches SET is_active = false, updated_at = now() WHERE id = $1 RETURNING ${fields}`,
       [id]
     );
     res.json({ message: 'Batch archived', batch: result.rows[0] });
@@ -274,7 +279,7 @@ async function listAll(req, res, next) {
       return res.status(403).json({ error: 'Not authorized for this institute' });
     }
     const result = await db.query(
-      `SELECT b.*, 
+      `SELECT ${batchFields},
               (SELECT COUNT(*) FROM students s WHERE s.batch_id = b.id) as student_count
        FROM batches b
        WHERE b.institute_id = $1
@@ -292,54 +297,36 @@ async function getDetails(req, res, next) {
   try {
     const { id } = req.params;
     const batch = await db.query(
-      `SELECT b.*, 
+      `SELECT ${batchFields},
               (SELECT COUNT(*) FROM students s WHERE s.batch_id = b.id) AS student_count,
               u.full_name AS assigned_teacher_name,
               t.subject AS assigned_teacher_subject
-       FROM batches b 
+       FROM batches b
        LEFT JOIN teachers t ON b.teacher_id = t.id
        LEFT JOIN users u ON t.user_id = u.id
        WHERE b.id = $1`,
       [id]
     );
     if (batch.rows.length === 0) return res.status(404).json({ error: 'Batch not found' });
-    if (!(await hasInstituteAccess(req.user, batch.rows[0].institute_id))) {
+    if (!['teacher','institute_admin'].includes(req.user.role)||!(await require('../utils/access').hasBatchAccess(req.user,id))) {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
     const b = batch.rows[0];
 
-    // Attendance %
-    const attend = await db.query(
-      `SELECT CASE WHEN COUNT(*) = 0 THEN 0
-                   ELSE ROUND(100.0 * COUNT(*) FILTER (WHERE status IN ('present','late')) / COUNT(*), 1)
-              END AS attendance_pct
-       FROM attendance WHERE batch_id = $1`, [id]
-    );
-
-    // Fee collection
-    const fees = await db.query(
-      `SELECT COALESCE(SUM(fr.amount_due), 0) AS total_due,
-              COALESCE(SUM(fr.amount_paid), 0) AS total_paid,
-              COUNT(*) FILTER (WHERE fr.status = 'paid') AS paid_count,
-              COUNT(*) FILTER (WHERE fr.status = 'pending') AS pending_count,
-              COUNT(*) FILTER (WHERE fr.status = 'overdue' OR (fr.status <> 'paid' AND fr.due_date < CURRENT_DATE)) AS overdue_count
-       FROM fee_records fr
-       JOIN fee_structures fs ON fr.fee_structure_id = fs.id
-       JOIN students s ON fr.student_id = s.id
-       WHERE s.batch_id = $1`, [id]
-    );
-
+    const faculty = await db.query(
+      `SELECT t.id,u.full_name,t.subject FROM batch_faculty a JOIN teachers t ON t.id=a.teacher_id
+       JOIN users u ON u.id=t.user_id WHERE a.batch_id=$1 AND t.institute_id=$2`,[id,b.institute_id]);
     // Upcoming tests
     const tests = await db.query(
-      `SELECT COUNT(*) FILTER (WHERE status = 'active') AS active_tests,
-              COUNT(*) FILTER (WHERE status = 'completed') AS completed_tests
+      `SELECT COUNT(*) FILTER (WHERE status = 'active' AND exam_type='online' AND (end_date IS NULL OR end_date>=now())) AS active_tests,
+              COUNT(*) FILTER (WHERE status = 'completed' OR end_date<now()) AS completed_tests
        FROM tests WHERE batch_id = $1`, [id]
     );
 
     // Top performers
     const topPerformers = await db.query(
-      `SELECT u.full_name, 
+      `SELECT u.full_name,
               ROUND(AVG(100.0 * ts.score / NULLIF(ts.max_marks,0)), 1) AS avg_pct,
               COUNT(ts.id) AS tests_taken
        FROM students s JOIN users u ON s.user_id = u.id
@@ -349,64 +336,18 @@ async function getDetails(req, res, next) {
        ORDER BY avg_pct DESC NULLS LAST LIMIT 5`, [id]
     );
 
-    // Teachers assigned (from timetable)
-    const teachers = await db.query(
-      `SELECT DISTINCT u.full_name, t.subject
-       FROM timetable_slots ts
-       JOIN teachers t ON ts.teacher_id = t.id
-       JOIN users u ON t.user_id = u.id
-       WHERE ts.batch_id = $1`, [id]
-    );
-
     res.json({
       ...b,
-      attendance_pct: attend.rows[0]?.attendance_pct || 0,
-      fee_stats: fees.rows[0] || {},
       test_stats: tests.rows[0] || {},
       top_performers: topPerformers.rows,
-      teachers: teachers.rows,
+      additional_teachers: faculty.rows.map(t=>t.id),
+      teachers: faculty.rows,
     });
   } catch (err) {
     next(err);
   }
 }
 
-async function updateMeetLink(req, res, next) {
-  try {
-    const { id } = req.params;
-    const { meet_link } = req.body;
-
-    const { hasBatchAccess } = require('../utils/access');
-    const hasAccess = await hasBatchAccess(req.user, id);
-    if (!hasAccess) {
-      return res.status(403).json({ error: 'Not authorized for this batch' });
-    }
-
-    const result = await db.query(
-      `UPDATE batches 
-       SET meet_link = $1, updated_at = NOW() 
-       WHERE id = $2 AND institute_id = $3
-       RETURNING *`,
-      [meet_link, id, req.user.institute_id] // Note: for teachers institute_id is usually on req.user. If not, they are verified by hasBatchAccess. We can rely on hasBatchAccess and just update by id.
-    );
-
-    if (result.rows.length === 0) {
-      // Because hasBatchAccess passed, this means either batch doesn't exist or doesn't belong to the user's institute
-      const fallbackResult = await db.query(
-        `UPDATE batches SET meet_link = $1, updated_at = NOW() WHERE id = $2 RETURNING *`,
-        [meet_link, id]
-      );
-      if (fallbackResult.rows.length === 0) return res.status(404).json({ error: 'Batch not found' });
-      return res.json(fallbackResult.rows[0]);
-    }
-
-    res.json(result.rows[0]);
-  } catch (err) {
-    next(err);
-  }
-}
-
-// Batch Subscriptions
 const pay = require('../config/payments');
 const { verifyPaymentSignature } = require('../utils/payments');
 
@@ -478,7 +419,7 @@ async function verifySubscription(req, res, next) {
     }
 
     await client.query('BEGIN');
-    
+
     // Lock payment record
     const pRes = await client.query('SELECT * FROM batch_payments WHERE razorpay_order_id = $1 FOR UPDATE', [razorpay_order_id]);
     if (pRes.rows.length === 0) {
@@ -512,7 +453,7 @@ async function verifySubscription(req, res, next) {
     let newDeferredCapacity = batch.deferred_capacity || 0;
 
     const now = new Date();
-    
+
     if (payment.type === 'creation') {
       newValidUntil = new Date();
       newValidUntil.setMonth(newValidUntil.getMonth() + 1);
@@ -529,21 +470,21 @@ async function verifySubscription(req, res, next) {
     }
 
     await client.query(
-      `UPDATE batches 
+      `UPDATE batches
        SET capacity = $1, valid_until = $2, payment_status = $3, deferred_capacity = $4, updated_at = now()
        WHERE id = $5`,
       [newCapacity, newValidUntil, newPaymentStatus, newDeferredCapacity, batch.id]
     );
 
     await client.query('COMMIT');
-    
+
     // Fetch institute and admin email to send the receipt
     try {
       const instRes = await db.query(
-        `SELECT i.name as institute_name, u.email as admin_email 
-         FROM institutes i 
-         JOIN users u ON i.admin_id = u.id 
-         WHERE i.id = $1`, 
+        `SELECT i.name as institute_name, u.email as admin_email
+         FROM institutes i
+         JOIN users u ON i.admin_id = u.id
+         WHERE i.id = $1`,
          [batch.institute_id]
       );
       if (instRes.rows.length > 0) {
@@ -577,4 +518,4 @@ async function verifySubscription(req, res, next) {
   }
 }
 
-module.exports = { create, list, listMine, listAll, update, remove, permanentRemove, getDetails, updateMeetLink, createSubscriptionOrder, verifySubscription };
+module.exports = { create, list, listMine, listAll, update, remove, permanentRemove, getDetails, createSubscriptionOrder, verifySubscription };

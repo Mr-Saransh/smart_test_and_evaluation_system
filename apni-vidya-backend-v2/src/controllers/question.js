@@ -210,6 +210,10 @@ async function uploadDocument(req, res, next) {
     const defaultMarks = Number(marks_per_question) || 1;
     const defaultNeg = Number(negative_marks) || 0;
 
+    const {buffer,originalname}=req.file
+    const pdf=/\.pdf$/i.test(originalname)&&buffer.subarray(0,5).toString()==='%PDF-'
+    const docx=/\.docx$/i.test(originalname)&&buffer.length>=4&&buffer.readUInt32LE(0)===0x04034b50&&buffer.includes(Buffer.from('word/document.xml'))
+    if(!pdf&&!docx||pdf&&req.file.mimetype.includes('word')||docx&&req.file.mimetype.includes('pdf'))return res.status(400).json({error:'Choose a valid PDF or DOCX file'})
     // Extract text from document buffer (ephemeral memory)
     const extractedText = await extractDocumentText(req.file);
 
@@ -233,7 +237,7 @@ async function uploadDocument(req, res, next) {
       }
     });
   } catch (err) {
-    console.error('Error in uploadDocument:', err);
+    console.error('Document extraction failed');
     res.status(500).json({ error: err.message || 'Failed to process document' });
   }
 }

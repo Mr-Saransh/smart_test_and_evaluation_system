@@ -47,23 +47,6 @@ async function dispatch({ instituteId, channel, category, recipients, createdBy 
 
 // --- Message templates (plain, DLT-friendly; keep them short for SMS). ---
 
-function feeReminderBody(instituteName, r) {
-  const balance = r.amount_due - r.amount_paid;
-  const when = r.is_overdue ? `was due on ${r.due_date}` : `is due on ${r.due_date}`;
-  return `${instituteName}: Fee of Rs.${balance} for ${r.student_name} ${when}. Please pay at the earliest. Ignore if already paid.`;
-}
-
-function plannerReminderBody(instituteName, r) {
-  return `${instituteName}: Reminder - "${r.title}" is due on ${r.due_date}. - for ${r.student_name}`;
-}
-
-// New fee structure just created -> immediate "fee due" notice (as opposed to
-// feeReminderBody, which is used for the recurring nearer-to-due-date nudge).
-function feeDueNoticeBody(instituteName, r) {
-  const when = r.due_date ? `by ${r.due_date}` : 'at the earliest';
-  return `${instituteName}: New fee "${r.title}" of Rs.${r.amount_due} for ${r.student_name} is due ${when}. Please plan payment accordingly.`;
-}
-
 // A test result just got auto-graded -> notify parent immediately.
 function resultAnnouncementBody(instituteName, r) {
   const rankPart = r.rank ? `, Rank ${r.rank}` : '';
@@ -71,5 +54,5 @@ function resultAnnouncementBody(instituteName, r) {
 }
 
 module.exports = {
-  dispatch, feeReminderBody, plannerReminderBody, feeDueNoticeBody, resultAnnouncementBody,
+  dispatch, resultAnnouncementBody,
 };

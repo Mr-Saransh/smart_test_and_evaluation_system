@@ -42,7 +42,7 @@ export function Sidebar({ items = [], view, setView, mobileOpen, setMobileOpen, 
                 marginTop: 1,
               }}
             >
-              {roleLabel || "Education ERP"}
+              {roleLabel || "Examinations"}
             </div>
           </div>
         </div>

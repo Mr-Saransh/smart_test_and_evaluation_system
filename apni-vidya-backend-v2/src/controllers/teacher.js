@@ -40,7 +40,7 @@ async function create(req, res, next) {
     }
 
     // Generate effective password: use the admin-provided one or auto-generate
-    const effectivePassword = password || crypto.randomBytes(4).toString('hex');
+    const effectivePassword = password || crypto.randomBytes(16).toString('base64url')+'@Aa3';
     const salt = await bcrypt.genSalt(10);
     const password_hash = await bcrypt.hash(effectivePassword, salt);
     // If admin provided a password, the teacher can login immediately (no forced reset)
@@ -55,15 +55,8 @@ async function create(req, res, next) {
     let isNewUser = false;
 
     if (userResult.rows.length > 0) {
-      userId = userResult.rows[0].id;
-      if (userResult.rows[0].role !== 'institute_admin' && userResult.rows[0].role !== 'super_admin') {
-        await client.query('UPDATE users SET role = $1 WHERE id = $2', ['teacher', userId]);
-      }
-      // ALWAYS update the password so the teacher can login with what the admin set
-      await client.query(
-        'UPDATE users SET password_hash = $1, must_reset_password = $2, email = COALESCE($3, email), phone = COALESCE($4, phone), updated_at = now() WHERE id = $5',
-        [password_hash, mustResetPassword, cleanEmail, cleanPhone, userId]
-      );
+      await client.query('ROLLBACK');
+      return res.status(409).json({error:'An account with this email or phone already exists'});
     } else {
       // Create new user
       isNewUser = true;
@@ -141,7 +134,6 @@ async function sendTeacherCredentialsEmail({ to, password, instituteName, loginU
   const pass = process.env.SMTP_PASS || process.env.SMTP_APP_PASSWORD;
 
   if (!user || !pass) {
-    console.log(`[email-mock] Would send teacher credentials to ${to} | Password: ${password}`);
     return { accepted: [to], mock: true };
   }
 
@@ -188,7 +180,7 @@ async function sendTeacherCredentialsEmail({ to, password, instituteName, loginU
         <div style="font-size:13px;font-weight:700;color:#3b82f6;margin-bottom:8px;">📋 Getting Started</div>
         <ol style="margin:0;padding-left:18px;color:#475569;font-size:13px;line-height:1.8;">
           <li>Log in with the credentials above</li>
-          <li>You can manage tests, attendance, and student progress</li>
+          <li>You can manage online tests, OMR exams and student progress</li>
           <li>Change your password from Settings if needed</li>
         </ol>
       </div>
@@ -231,7 +223,7 @@ async function list(req, res, next) {
       return res.status(403).json({ error: 'Not authorized for this institute' });
     }
     const result = await db.query(
-      `SELECT t.id, t.subject, t.created_at, u.id AS user_id, u.full_name, u.phone, u.email, u.is_active
+      `SELECT t.id, t.subject, t.created_at, u.public_id, u.id AS user_id, u.full_name, u.phone, u.email, u.is_active
        FROM teachers t JOIN users u ON t.user_id = u.id
        WHERE t.institute_id = $1 ORDER BY u.full_name`,
       [institute_id]
@@ -250,7 +242,7 @@ async function update(req, res, next) {
 
     const teacherRow = await client.query('SELECT user_id, institute_id FROM teachers WHERE id = $1', [id]);
     if (teacherRow.rows.length === 0) return res.status(404).json({ error: 'Teacher not found' });
-    
+
     if (!(await hasInstituteAccess(req.user, teacherRow.rows[0].institute_id, client))) {
       return res.status(403).json({ error: 'Not authorized' });
     }
@@ -271,7 +263,7 @@ async function update(req, res, next) {
     const cleanPhone = phone !== undefined ? String(phone).replace(/\D/g, '').slice(-10) : undefined;
 
     await client.query('BEGIN');
-    
+
     const userId = teacherRow.rows[0].user_id;
 
     if (full_name !== undefined || cleanPhone !== undefined || cleanEmail !== undefined || is_active !== undefined) {
@@ -315,7 +307,7 @@ async function remove(req, res, next) {
     const { id } = req.params;
     const teacherRow = await db.query('SELECT institute_id FROM teachers WHERE id = $1', [id]);
     if (teacherRow.rows.length === 0) return res.status(404).json({ error: 'Teacher not found' });
-    
+
     if (!(await hasInstituteAccess(req.user, teacherRow.rows[0].institute_id))) {
       return res.status(403).json({ error: 'Not authorized' });
     }
@@ -328,4 +320,3 @@ async function remove(req, res, next) {
 }
 
 module.exports = { create, list, update, remove };
-

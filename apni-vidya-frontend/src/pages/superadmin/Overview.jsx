@@ -3,9 +3,9 @@ import { GET, PUT, toast } from '../../utils/api';
 import { SkeletonTable } from '../../components/common/Skeleton';
 import { EmptyState } from '../../components/common/EmptyState';
 import { Modal } from '../../components/common/Modal';
-import { 
-  BuildingIcon, UsersIcon, UserCheckIcon, SearchIcon, 
-  ShieldIcon 
+import {
+  BuildingIcon, UsersIcon, UserCheckIcon, SearchIcon,
+  ShieldIcon
 } from '../../components/common/Icons';
 import { formatDate } from '../../utils/helpers';
 import './UserMonitor.css';
@@ -91,7 +91,7 @@ export function Overview() {
         const matchSub = user.subject?.toLowerCase().includes(q);
         const matchParent = user.parent_name?.toLowerCase().includes(q);
         const matchChildren = user.children_names?.toLowerCase().includes(q);
-        return matchName || matchPhone || matchEmail || matchInst || matchBatch || matchRoll || matchSub || matchParent || matchChildren;
+        return user.public_id?.includes(q) || matchName || matchPhone || matchEmail || matchInst || matchBatch || matchRoll || matchSub || matchParent || matchChildren;
       }
       return true;
     });
@@ -114,7 +114,7 @@ export function Overview() {
     }
     const headers = ['User ID', 'Full Name', 'Role', 'Phone', 'Email', 'Affiliation / Institute', 'Details', 'Status', 'Registered At'];
     const rows = filteredUsers.map(u => [
-      u.id,
+      u.public_id,
       `"${(u.full_name || '').replace(/"/g, '""')}"`,
       u.role,
       `"${u.phone || ''}"`,
@@ -161,16 +161,16 @@ export function Overview() {
             </span>
           </h1>
           <p className="page-subtitle">
-            Surveillance and account management for Institutes, Students, Teachers, and Parents.
+            Find accounts, review institute links and manage access.
           </p>
           <div className="monitor-live-pill">
             <span className="pulse-beacon" />
-            Live Sync • {users.length} Total Users Monitored
+            {users.length} Total Users Monitored
           </div>
         </div>
 
         <div className="monitor-header-actions">
-          <button 
+          <button
             type="button"
             className="btn bd bsm"
             onClick={() => loadData(true)}
@@ -179,9 +179,9 @@ export function Overview() {
           >
             {refreshing ? 'Refreshing...' : '🔄 Refresh'}
           </button>
-          <button 
+          <button
             type="button"
-            className="btn btn-p bsm"
+            className="btn bp bsm"
             onClick={handleExportCSV}
             title="Download CSV report"
           >
@@ -192,7 +192,7 @@ export function Overview() {
 
       {/* Metrics Summary Grid */}
       <div className="monitor-metrics-grid">
-        <div 
+        <div
           className={`monitor-metric-card ${activeTab === 'institute_admin' ? 'active-card' : ''}`}
           onClick={() => setActiveTab('institute_admin')}
         >
@@ -204,7 +204,7 @@ export function Overview() {
           <div className="metric-sub">Coaching centers & schools</div>
         </div>
 
-        <div 
+        <div
           className={`monitor-metric-card ${activeTab === 'student' ? 'active-card' : ''}`}
           onClick={() => setActiveTab('student')}
         >
@@ -216,7 +216,7 @@ export function Overview() {
           <div className="metric-sub">Enrolled learners</div>
         </div>
 
-        <div 
+        <div
           className={`monitor-metric-card ${activeTab === 'teacher' ? 'active-card' : ''}`}
           onClick={() => setActiveTab('teacher')}
         >
@@ -228,7 +228,7 @@ export function Overview() {
           <div className="metric-sub">Subject instructors</div>
         </div>
 
-        <div 
+        <div
           className={`monitor-metric-card ${activeTab === 'parent' ? 'active-card' : ''}`}
           onClick={() => setActiveTab('parent')}
         >
@@ -240,7 +240,7 @@ export function Overview() {
           <div className="metric-sub">Linked guardians</div>
         </div>
 
-        <div 
+        <div
           className={`monitor-metric-card ${activeTab === 'all' ? 'active-card' : ''}`}
           onClick={() => setActiveTab('all')}
         >
@@ -310,12 +310,12 @@ export function Overview() {
               className="monitor-search-input"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by name, phone, email, institute, roll no, batch, or subject..."
+              placeholder="Search by ID, name, contact, batch or subject"
             />
             {searchQuery && (
-              <button 
-                type="button" 
-                className="search-clear-btn" 
+              <button
+                type="button"
+                className="search-clear-btn"
                 onClick={() => setSearchQuery('')}
               >
                 ✕
@@ -378,7 +378,7 @@ export function Overview() {
                           <div>
                             <div className="user-name-text">{u.full_name || 'Unnamed User'}</div>
                             <div className="user-id-sub" title={u.id}>
-                              ID: {u.id.slice(0, 8)}...
+                              ID: {u.public_id}
                             </div>
                           </div>
                         </div>
@@ -399,8 +399,8 @@ export function Overview() {
                             {u.phone || 'No phone'}
                           </a>
                           {u.phone && (
-                            <button 
-                              type="button" 
+                            <button
+                              type="button"
                               style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, padding: 0, opacity: 0.7 }}
                               onClick={() => copyToClipboard(u.phone, 'phone')}
                               title="Copy phone"
@@ -646,7 +646,7 @@ export function Overview() {
                 <div className="detail-item">
                   <div className="detail-item-label">System User ID</div>
                   <div className="detail-item-value" style={{ fontSize: 12, fontFamily: 'monospace' }}>
-                    {selectedUser.id}
+                    {selectedUser.public_id}
                   </div>
                 </div>
                 <div className="detail-item">

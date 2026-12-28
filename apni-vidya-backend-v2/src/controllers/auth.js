@@ -1,3 +1,4 @@
+const identity = require('../services/identity');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
@@ -22,7 +23,7 @@ function genOtp() {
 
 function generateToken(user) {
   return jwt.sign(
-    { id: user.id, role: user.role, phone: user.phone },
+    { id: user.id, role: user.role, phone: user.phone, institute_code: user.institute_code },
     process.env.JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
@@ -62,7 +63,7 @@ async function signup(req, res, next) {
     const result = await db.query(
       `INSERT INTO users (phone, email, password_hash, role, full_name)
        VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, phone, email, role, full_name, created_at`,
+       RETURNING id, public_id, phone, email, role, full_name, created_at`,
       [cleanPhone, cleanEmail, password_hash, userRole, full_name.trim()]
     );
 
@@ -81,7 +82,7 @@ async function login(req, res, next) {
     let identifier = String(raw).trim();
     const { password } = req.body;
 
-    if (!identifier || !password) {
+    if (!req.body.public_id && (!identifier || !password)) {
       return res.status(400).json({ error: 'Email or mobile number, and password are required' });
     }
 
@@ -90,9 +91,9 @@ async function login(req, res, next) {
       identifier = 'admin@apnividya.com';
     }
 
-    const normalizedPhone = identifier.replace(/\D/g, '').slice(-10);
+    const normalizedPhone = identifier.includes('@') ? '' : identifier.replace(/\D/g, '').slice(-10);
 
-    const result = await db.query(
+    const result = req.body.public_id ? { rows:[await identity.lookup(req.body)].filter(Boolean) } : await db.query(
       `SELECT * FROM users 
        WHERE LOWER(email) = LOWER($1) 
           OR phone = $1
@@ -107,13 +108,7 @@ async function login(req, res, next) {
     }
 
     const user = result.rows[0];
-    let valid = await bcrypt.compare(password, user.password_hash);
-
-    // Provide seamless fallback for super_admin easy password
-    if (!valid && user.role === 'super_admin' && (password === 'admin123' || password === 'admin')) {
-      valid = true;
-    }
-
+    const valid = req.body.otp ? await identity.consume(user,req.body.otp) : await bcrypt.compare(password,user.password_hash);
     if (!valid) {
       return res.status(401).json({ error: 'Invalid email/phone or password' });
     }
@@ -122,8 +117,12 @@ async function login(req, res, next) {
       return res.status(403).json({ error: 'Account is deactivated' });
     }
 
-    const token = generateToken(user);
-
+    const link=await identity.membership(user,user.institute_code)
+    if(!link && user.role!=='super_admin'){
+      const owned=user.role==='institute_admin'&&(await db.query('SELECT FROM institutes WHERE admin_id=$1',[user.id])).rowCount
+      if(owned||['student','parent'].includes(user.role))return res.status(403).json({error:'No active institute. Contact your administrator.'})
+    }
+    const token = generateToken({...user,...link});
     const userPayload = {
       id: user.id,
       phone: user.phone,
@@ -134,24 +133,7 @@ async function login(req, res, next) {
       profile_completed: Boolean(user.profile_completed),
     };
 
-    if (user.role === 'student') {
-      const s = await db.query('SELECT institute_id, batch_id FROM students WHERE user_id = $1', [user.id]);
-      if (s.rows.length > 0) {
-        userPayload.institute_id = s.rows[0].institute_id;
-        userPayload.batch_id = s.rows[0].batch_id;
-      }
-    } else if (user.role === 'teacher') {
-      const t = await db.query('SELECT institute_id FROM teachers WHERE user_id = $1', [user.id]);
-      if (t.rows.length > 0) {
-        userPayload.institute_id = t.rows[0].institute_id;
-      }
-    } else if (user.role === 'parent') {
-      const p = await db.query('SELECT institute_id FROM students WHERE parent_user_id = $1 LIMIT 1', [user.id]);
-      if (p.rows.length > 0) {
-        userPayload.institute_id = p.rows[0].institute_id;
-      }
-    }
-
+    Object.assign(userPayload,{public_id:user.public_id},link);
     res.json({
       user: userPayload,
       token,
@@ -164,36 +146,20 @@ async function login(req, res, next) {
 async function me(req, res, next) {
   try {
     const result = await db.query(
-      'SELECT id, phone, email, role, full_name, created_at, must_reset_password, profile_completed FROM users WHERE id = $1',
+      'SELECT id, public_id, phone, email, role, full_name, created_at, must_reset_password, profile_completed FROM users WHERE id = $1 AND is_active',
       [req.user.id]
     );
     if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'User not found' });
+      return res.status(401).json({ error: 'User not found' });
     }
     
     const user = result.rows[0];
     user.must_reset_password = Boolean(user.must_reset_password);
     user.profile_completed = Boolean(user.profile_completed);
 
-    if (user.role === 'student') {
-      const s = await db.query('SELECT institute_id, batch_id FROM students WHERE user_id = $1', [user.id]);
-      if (s.rows.length > 0) {
-        user.institute_id = s.rows[0].institute_id;
-        user.batch_id = s.rows[0].batch_id;
-      }
-    } else if (user.role === 'teacher') {
-      const t = await db.query('SELECT institute_id FROM teachers WHERE user_id = $1', [user.id]);
-      if (t.rows.length > 0) {
-        user.institute_id = t.rows[0].institute_id;
-      }
-    } else if (user.role === 'parent') {
-      // Just in case parent needs institute_id too (from their first linked student)
-      const p = await db.query('SELECT institute_id FROM students WHERE parent_user_id = $1 LIMIT 1', [user.id]);
-      if (p.rows.length > 0) {
-        user.institute_id = p.rows[0].institute_id;
-      }
-    }
-    
+    const link = await identity.membership(user,req.user.institute_code);
+    if(req.user.institute_code && !link)return res.status(401).json({error:'Institute access expired'});
+    Object.assign(user,link);
     res.json(user);
   } catch (err) {
     next(err);
@@ -241,8 +207,9 @@ async function forgotPassword(req, res, next) {
       'SELECT id FROM users WHERE phone = $1 AND is_active = true',
       [phone]
     );
-    if (result.rows.length === 0) return res.json(generic);
+    if (result.rows.length !== 1) return res.json(generic);
 
+    if(resolveProvider('sms').name==='console')return res.status(503).json({error:'SMS recovery is not configured. Contact your administrator.'});
     const otp = genOtp();
     const otpHash = await bcrypt.hash(otp, await bcrypt.genSalt(10));
     const expiresAt = new Date(Date.now() + OTP_TTL_MIN * 60 * 1000);
@@ -296,7 +263,7 @@ async function resetPassword(req, res, next) {
 
     const hash = await bcrypt.hash(new_password, await bcrypt.genSalt(10));
     await db.query(
-      'UPDATE users SET password_hash = $1, must_reset_password = false, updated_at = now() WHERE phone = $2',
+      'UPDATE users SET password_hash = $1, must_reset_password = false, updated_at = now() WHERE phone = $2 AND is_active AND (SELECT count(*) FROM users WHERE phone=$2 AND is_active)=1',
       [hash, phone]
     );
     await db.query('UPDATE password_resets SET consumed = true WHERE id = $1', [row.id]);

@@ -21,6 +21,7 @@ function errorHandler(err, req, res, next) {
   }
 
   // Postgres integrity errors.
+  if(err.code==='54000')return res.status(409).json({error:'Six-digit ID capacity exhausted. Contact the platform administrator.'})
   if (err.code === '23505') {
     return res.status(409).json({ error: 'A record with this value already exists' });
   }
@@ -34,7 +35,6 @@ function errorHandler(err, req, res, next) {
   if (status >= 500) {
     const logStr = `[error] ${req.method} ${req.originalUrl} -> ${err.stack || err.message}\\n`;
     console.error(logStr);
-    require('fs').appendFileSync('global_error_log.txt', new Date().toISOString() + ' ' + logStr);
   }
 
   const message = status >= 500 && isProduction()

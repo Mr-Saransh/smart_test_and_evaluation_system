@@ -1,3 +1,5 @@
+import {useSearchParams} from 'react-router-dom'
+const OmrDesk=React.lazy(()=>import('../../omr/Desk'))
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { GET, POST, UPLOAD, toast } from '../../utils/api';
@@ -24,7 +26,8 @@ import { StudentReportCardModal } from '../../components/dashboard/StudentReport
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 
 export function Tests() {
-  const { institute } = useAuth();
+  const { institute,user } = useAuth();
+  const [params,go]=useSearchParams();
   const [batches, setBatches] = useState([]);
   const [batchFilter, setBatchFilter] = useState('');
   const [items, setItems] = useState([]);
@@ -71,10 +74,10 @@ export function Tests() {
   // Load Batches
   useEffect(() => {
     if (!institute) return;
-    GET(`/batches/${institute.id}`)
+    GET('/batches/mine')
       .then(b => {
         setBatches(b);
-        if (b.length > 0) setBatchFilter(b[0].id);
+        if (b.length > 0) setBatchFilter(b.some(row=>row.id===params.get('batch'))?params.get('batch'):b[0].id);
       })
       .catch(() => setLoading(false));
   }, [institute]);
@@ -177,7 +180,7 @@ export function Tests() {
       }
 
       setReviewQuestions(result.questions);
-      
+
       // Auto-populate subject and title if not set
       if (result.metadata?.subject && !testForm.subject) {
         const todayFormatted = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -331,6 +334,9 @@ export function Tests() {
 
   // Final Publish Test Action
   const handlePublishTest = async () => {
+    if(testForm.start_date && testForm.end_date && testForm.end_date<=testForm.start_date){
+      toast('The closing time must be after the opening time.'); return
+    }
     if (!testForm.title.trim() || !testForm.batch_id) {
       toast('Test title and batch are required');
       return;
@@ -387,7 +393,7 @@ export function Tests() {
       return;
     }
     const headers = ['Rank,Student Name,Score,Max Marks,Percentage,Time (Mins),Submitted At,Security Warnings\n'];
-    const rows = analyticsData.scoreboard.map(s => 
+    const rows = analyticsData.scoreboard.map(s =>
       `"${s.rank}","${s.student_name.replace(/"/g, '""')}","${s.score}","${s.max_marks}","${s.percentage}%","${s.time_taken_min}","${formatDate(s.submitted_at)}","${s.security_warnings_count}"`
     );
     const blob = new Blob([headers.concat(rows.join('\n'))], { type: 'text/csv;charset=utf-8;' });
@@ -403,11 +409,19 @@ export function Tests() {
   const statusColors = { draft: '#94a3b8', active: '#059669', completed: '#2563eb', closed: '#64748b' };
   const statusBgs = { draft: '#f1f5f9', active: '#d1fae5', completed: '#dbeafe', closed: '#f1f5f9' };
 
+  if(!institute&&user.role!=='institute_admin')return <p>Contact your administrator to link your institute.</p>;
+  useEffect(()=>{
+    if(batchFilter && params.get('new')==='online') {
+      handleOpenCreate();
+      go({}, {replace:true});
+    }
+  },[batchFilter,params]);
+  if(params.has('omr')&&institute)return <React.Suspense fallback={<progress/>}><OmrDesk key={params.get('omr')} batches={batches}/></React.Suspense>;
   if (!institute) return <EmptyState icon={FileTextIcon} title="Set up your institute first" />;
 
   return (
     <div className="animate-fade-in has-detail-drawer" style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
-      
+
       {/* Main Tests Table Column */}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="page-header page-header-row">
@@ -415,8 +429,9 @@ export function Tests() {
             <h1 className="h1">Tests & Assessments</h1>
             <p className="page-subtitle">Intelligent document parser, secure student exam player, and item quality analytics</p>
           </div>
+          <button className="btn bs" onClick={()=>go({omr:"all"})}>Offline OMR exams</button>
           <button className="btn bp" onClick={handleOpenCreate} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <PlusIcon size={18} /> Create Test
+            <PlusIcon size={18} /> Online test
           </button>
         </div>
 
@@ -803,6 +818,10 @@ export function Tests() {
               </div>
             </div>
 
+            <div className="g2" style={{width:'100%'}}>
+              <label>Opens (optional)<input type="datetime-local" className="inp" value={testForm.start_date} onChange={setF('start_date')}/></label>
+              <label>Closes (optional)<input type="datetime-local" className="inp" value={testForm.end_date} onChange={setF('end_date')}/></label>
+            </div>
             {/* Test Numerical Parameters: Fluid 2x2 or 4x1 grid */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 12, width: '100%' }}>
               <div className="field">
@@ -850,7 +869,7 @@ export function Tests() {
                   <UploadIcon size={36} color="var(--color-primary)" style={{ marginBottom: 10 }} />
                   <h3 className="h3" style={{ marginBottom: 6, fontSize: '1rem' }}>Upload Test Document</h3>
                   <p className="muted" style={{ fontSize: 12, marginBottom: 16, lineHeight: 1.4 }}>
-                    Upload educational material ({inputType.toUpperCase()}). The engine automatically normalizes questions, options, and answer keys.
+                    Upload a question paper ({inputType.toUpperCase()}). The engine automatically normalizes questions, options, and answer keys.
                   </p>
                   <input
                     type="file"

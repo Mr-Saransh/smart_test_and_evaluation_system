@@ -140,7 +140,7 @@ function extractStandaloneAnswerKeys(text) {
         if (romanMap[optChar] !== undefined) index = romanMap[optChar];
       }
       if (index !== null) {
-        keyMap[qNum] = index;
+        keyMap[qNum] = qNum in keyMap&&keyMap[qNum]!==index?null:index;
       }
     }
   }
@@ -238,11 +238,16 @@ function extractOptions(block) {
   }
 
   let boldAnswerIndex = null;
+  let emphasized = 0;
 
   // Regex matching option label markers:
   // (A)-(E), [A]-[E], A.-E., A)-E), A :, A -, (a)-(e), [a]-[e], a.-e., a)-e)
   // (1)-(5), [1]-[5], 1)-5) (Notice: NO standalone "1." or "3." without parenthesis, so question numbers are never parsed as options!)
   // (i)-(iv), [i]-[iv]
+  // OCR may drop punctuation after a label. Restore only a complete ordered column.
+  block=block.replace(/^([A-Da-d])[ \t]*$(?=\s*^[B-Eb-e][.):])/gm,'$1.')
+  const labels=[...block.matchAll(/^([A-Da-d])(?:[.):]|\s)\s*\S/gm)].map(m=>m[1].toUpperCase()).join('')
+  if(labels==='ABCD')block=block.replace(/^([A-Da-d])(?=[ \t]+\S|[ \t]*$)/gm,'$1.')
   const markerRegex = /(?:^|\n|\r|\t|(?<=\s))(?:\*\*|__|\*|_)?\s*(?:\(([A-Ea-e]|(?:[ivx]+)|[0-9]+)\)|\[([A-Ea-e]|(?:[ivx]+)|[0-9]+)\]|([A-Ea-e])\s*[\.\)\:\-]\s*|([0-9]+)\)\s*(?=[A-Za-z0-9]))\s*(?:\*\*|__|\*|_)?/g;
 
   const markers = [];
@@ -289,7 +294,7 @@ function extractOptions(block) {
       optChunk.includes('✓') ||
       optChunk.includes('[x]')
     ) {
-      boldAnswerIndex = i;
+      emphasized++;boldAnswerIndex = emphasized===1?i:null;
     }
 
     // For the last option, strip trailing noise paragraphs / notes / instructions / random text
@@ -298,11 +303,14 @@ function extractOptions(block) {
     }
 
     let cleanOpt = cleanMarkdownFormatting(optChunk);
-    // Clean leading dots/dashes from option text if any remained
-    cleanOpt = cleanOpt.replace(/^[\.\:\-\s]+/, '').trim();
-    if (cleanOpt.length > 0) {
-      options.push(cleanOpt);
+    // Preserve the sign of negative answers.
+    cleanOpt = cleanOpt.replace(/^[\.\:\s]+/, '').trim();
+    // Empty or missing OCR slots must not shift the remaining labels.
+    if(/^[A-E]$/.test(current.label)){
+      const slot=current.label.charCodeAt(0)-65
+      while(options.length<slot)options.push('')
     }
+    options.push(cleanOpt);
   }
 
   if (options.length < 2) {
@@ -494,6 +502,7 @@ function parseEducationalText(rawText, defaultSubject = 'General', defaultMarks 
       if (matchIdx >= 0) finalCorrectIndex = matchIdx;
     }
 
+    if(standaloneKeyMap[qNum]!==undefined && inlineAnsIndex!==null && inlineAnsIndex!==standaloneKeyMap[qNum])finalCorrectIndex=null
     // Type inference: MCQ if options present, otherwise subjective
     const type = options.length >= 2 ? 'mcq' : 'subjective';
 

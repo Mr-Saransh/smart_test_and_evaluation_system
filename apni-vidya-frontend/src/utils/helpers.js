@@ -41,12 +41,6 @@ export function formatTime(timeStr) {
   return `${hour12}:${String(m).padStart(2, '0')} ${ampm}`;
 }
 
-/** Format timetable time: "09:30:00" -> "9:30" (24h short) */
-export function ttFmt(t) {
-  if (!t) return '';
-  return t.slice(0, 5).replace(/^0/, '');
-}
-
 /** Format currency: 15000 -> "₹15,000" */
 export function formatCurrency(amount, currency = 'INR') {
   if (amount === null || amount === undefined) return '—';
@@ -86,13 +80,6 @@ export function getGreeting() {
 export function calcPercent(part, total) {
   if (!total || total === 0) return 0;
   return Math.round((part / total) * 1000) / 10;
-}
-
-/** Get attendance color based on percentage */
-export function getAttendanceColor(pct) {
-  if (pct >= 75) return '#10b981';
-  if (pct >= 50) return '#f59e0b';
-  return '#ef4444';
 }
 
 /** Get score color based on percentage */
@@ -190,9 +177,4 @@ export function parseAnswerKey(text) {
     if (m) map[Number(m[1])] = 'abcd'.indexOf(m[2].toLowerCase());
   }
   return map;
-}
-
-/** Day of week index (Monday=0) from JS Date.getDay() (Sunday=0) */
-export function getMondayBasedDayIndex() {
-  return (new Date().getDay() + 6) % 7;
 }

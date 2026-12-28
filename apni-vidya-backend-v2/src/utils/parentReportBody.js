@@ -1,11 +1,3 @@
-// Compose a single-SMS-friendly auto-report from a student's full report
-// (the same payload returned by /api/dashboard/student-report/:id).
-//
-// The Apni Vidya 2.0 journey doc requires: "Auto-compiled from attendance +
-// test data, sent on schedule". We keep the message short so it survives as a
-// single SMS segment where possible (~160 chars) but allow a graceful overflow
-// for WhatsApp.
-
 function compactPct(v) {
   if (v === null || v === undefined) return '—';
   const n = Number(v);
@@ -17,7 +9,6 @@ function compactPct(v) {
 // the buildStudentReport() shape from controllers/dashboard.js.
 function parentReportBody(instituteName, report) {
   const name = report?.student?.name || 'your child';
-  const attPct = compactPct(report?.attendance?.attendance_pct);
   const avgPct = compactPct(report?.performance?.average_pct);
   const taken = report?.performance?.tests_taken || 0;
 
@@ -26,20 +17,14 @@ function parentReportBody(instituteName, report) {
     ? ` Last test ${recent.title}: ${compactPct(recent.percentage)} (rank ${recent.rank || '-'}).`
     : '';
 
-  const outstanding = (report?.fees || [])
-    .filter((f) => f.status === 'pending' || f.status === 'partial' || f.status === 'overdue')
-    .reduce((s, f) => s + (Number(f.amount_due) - Number(f.amount_paid || 0)), 0);
-  const feeTxt = outstanding > 0 ? ` Fees due: Rs.${outstanding}.` : '';
-
   const weak = report?.swot?.weaknesses?.[0]?.topic;
   const focusTxt = weak ? ` Focus: ${weak}.` : '';
 
-  return `${instituteName}: Update for ${name}. Attendance ${attPct}, avg score ${avgPct} over ${taken} test(s).${recentTxt}${focusTxt}${feeTxt}`;
+  return `${instituteName}: Update for ${name}. Average score ${avgPct} over ${taken} test(s).${recentTxt}${focusTxt}`;
 }
 
 // Same composer for students — slightly different wording ("Your" not "for X").
 function studentReportBody(instituteName, report) {
-  const attPct = compactPct(report?.attendance?.attendance_pct);
   const avgPct = compactPct(report?.performance?.average_pct);
   const taken = report?.performance?.tests_taken || 0;
   const recent = report?.performance?.recent_tests?.[0];
@@ -48,7 +33,7 @@ function studentReportBody(instituteName, report) {
     : '';
   const weak = report?.swot?.weaknesses?.[0]?.topic;
   const focusTxt = weak ? ` Focus: ${weak}.` : '';
-  return `${instituteName}: Your progress. Attendance ${attPct}, avg score ${avgPct} over ${taken} test(s).${recentTxt}${focusTxt}`;
+  return `${instituteName}: Your progress. Average score ${avgPct} over ${taken} test(s).${recentTxt}${focusTxt}`;
 }
 
 // Advance a "next_run_at" timestamp by the cadence. Always returns a UTC

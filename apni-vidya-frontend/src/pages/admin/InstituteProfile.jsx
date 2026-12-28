@@ -53,7 +53,7 @@ export function InstituteProfile() {
   return (
     <div className="animate-fade-in">
       <div className="page-header">
-        <h1 className="h1">Institute Settings</h1>
+        <h1 className="h1">Institute Settings · {institute?.institute_code}</h1>
         <p className="page-subtitle">Manage your institute profile, address, and enrollment settings</p>
       </div>
 

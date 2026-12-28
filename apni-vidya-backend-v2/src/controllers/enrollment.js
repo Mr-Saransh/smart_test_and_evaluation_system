@@ -120,7 +120,7 @@ async function approveRequest(req, res, next) {
     const studentUser = await client.query(
       `INSERT INTO users (phone, password_hash, role, full_name, must_reset_password)
        VALUES ($1, $2, 'student', $3, true)
-       ON CONFLICT (phone) DO UPDATE SET full_name = EXCLUDED.full_name
+
        RETURNING id, phone, role, full_name`,
       [enrollment.student_phone, password_hash, enrollment.student_name]
     );
@@ -135,7 +135,7 @@ async function approveRequest(req, res, next) {
       const parentUser = await client.query(
         `INSERT INTO users (phone, password_hash, role, full_name, must_reset_password)
          VALUES ($1, $2, 'parent', $3, true)
-         ON CONFLICT (phone) DO UPDATE SET full_name = EXCLUDED.full_name
+
          RETURNING id`,
         [enrollment.parent_phone, parentHash, enrollment.parent_name || `Parent of ${enrollment.student_name}`]
       );

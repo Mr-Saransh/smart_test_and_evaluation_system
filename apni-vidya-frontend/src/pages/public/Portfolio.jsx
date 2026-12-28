@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { GraduationCapIcon, AwardIcon } from '../../components/common/Icons';
-import { getAttendanceColor, getScoreColor } from '../../utils/helpers';
+import { getScoreColor } from '../../utils/helpers';
 
 export function Portfolio() {
   const { token } = useParams();
@@ -35,10 +35,8 @@ export function Portfolio() {
     );
   }
 
-  const { student, attendance, performance, swot } = data;
-  const a = attendance || {};
+  const { student, performance, swot } = data;
   const p = performance || {};
-  const pct = Number(a.attendance_pct) || 0;
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg-primary)', padding: '32px 16px' }}>
@@ -57,14 +55,7 @@ export function Portfolio() {
         </div>
 
         {/* Stats */}
-        <div className="g3" style={{ marginBottom: 24 }}>
-          <div className="sc">
-            <div className="muted" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Attendance Rate</div>
-            <div className="sn" style={{ color: getAttendanceColor(pct) }}>{pct}%</div>
-            <div className="pb" style={{ marginTop: 8, height: 6 }}>
-              <div className="pbf" style={{ width: `${pct}%`, background: getAttendanceColor(pct) }} />
-            </div>
-          </div>
+        <div className="g2" style={{ marginBottom: 24 }}>
           <div className="sc">
             <div className="muted" style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Average Score</div>
             <div className="sn" style={{ color: getScoreColor(p.average_pct || 0) }}>{p.average_pct || 0}%</div>

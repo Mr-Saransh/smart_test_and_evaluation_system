@@ -1,3 +1,4 @@
+import {AccountId} from '../components/common/AccountId'
 import React, { useState, useEffect } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -78,7 +79,7 @@ export function DashboardLayout() {
       )}
 
       {/* Desktop Sidebar / Mobile Slide-over */}
-      <aside className={`sidebar${isCollapsed ? ' collapsed' : ''}${isMobileMenuOpen ? ' mobile-open' : ''}`}>
+      <aside className={`sidebar${isCollapsed && !isMobileMenuOpen ? ' collapsed' : ''}${isMobileMenuOpen ? ' mobile-open' : ''}`}>
         <div className="sidebar-header">
           <div className="sidebar-logo">
             <div className="sidebar-logo-icon">
@@ -134,21 +135,16 @@ export function DashboardLayout() {
 
       {/* Main Content Area */}
       <div className={`main-content-area${isCollapsed ? ' collapsed' : ''}`}>
-        
+
         {/* Desktop Top Nav */}
         <header className="topnav">
-          <div className="search-bar">
-            <SearchIcon size={16} color="var(--text-tertiary)" />
-            <input className="search-inp" placeholder="Search across workspace..." />
-          </div>
+          <strong>{allFlatItems.find(n=>isActive(n.path))?.label || roleLabel}</strong>
           <div className="fx" style={{ gap: 14 }}>
             <button className="btn-icon" onClick={toggleDark} title="Toggle dark mode">
               {darkMode ? '☀️' : '🌙'}
             </button>
-            <button className="btn-icon" title="Notifications">
-              <BellIcon size={18} />
-            </button>
-            <div className="fx" style={{ gap: 10, cursor: 'pointer' }} onClick={() => navigate(allFlatItems.find(n => n.id === 'profile' || n.id === 'settings')?.path || '#')}>
+            {role!=='super_admin'&&<button className="btn-icon" title="Announcements" onClick={()=>navigate(ROLE_HOME[role]+'/announcements')}><BellIcon size={18}/></button>}
+            <div className="fx" style={{ gap: 10, cursor: 'pointer' }} onClick={() => navigate(allFlatItems.find(n => n.id === 'profile' || n.id === 'settings')?.path || '/superadmin/users')}>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
                 <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.2 }}>{user?.full_name}</span>
                 <span style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)', textTransform: 'capitalize' }}>{roleLabel}</span>
@@ -163,7 +159,7 @@ export function DashboardLayout() {
         {/* Mobile Header */}
         <div className="topbar-mobile">
           <div className="fx" style={{ gap: 10 }}>
-            <button className="btn-icon" onClick={() => setIsMobileMenuOpen(true)} style={{ width: 36, height: 36 }}>
+            <button className="btn-icon" aria-label="Open menu" onClick={() => setIsMobileMenuOpen(true)} style={{ width: 36, height: 36 }}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="3" y1="12" x2="21" y2="12"></line>
                 <line x1="3" y1="6" x2="21" y2="6"></line>
@@ -190,7 +186,7 @@ export function DashboardLayout() {
         {/* Page Content */}
         <div className="page-content">
           <TrialAlertBanner />
-          <Outlet />
+          <AccountId/><Outlet />
         </div>
 
         {/* Mobile Floating Bottom Nav */}
@@ -204,7 +200,7 @@ export function DashboardLayout() {
                 onClick={() => navigate(item.path)}
               >
                 <item.icon size={active ? 22 : 20} />
-                <span className="nav-label">{item.label}</span>
+                <span className="nav-label">{({announcements:'News',overview:role==='super_admin'?'Users':'Home',leaderboard:'Ranks',home:'Home'})[item.id]||item.label}</span>
               </button>
             );
           })}

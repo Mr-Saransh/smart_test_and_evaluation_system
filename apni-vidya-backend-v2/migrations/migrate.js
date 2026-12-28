@@ -23,6 +23,11 @@ const migrations = [
   require('./015_test_engine_enhancements.js'),
   require('./016_institute_trials_and_subscriptions.js'),
   require('./017_batch_teacher_id.js'),
+  require('./018_identity.js'),
+  require('./019_omr.js'),
+  require('./020_scan_sessions.js'),
+  require('./021_batch_faculty.js'),
+  require('./022_online_attempts.js'),
 ];
 
 async function migrate() {

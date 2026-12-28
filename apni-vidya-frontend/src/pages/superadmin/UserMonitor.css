@@ -465,3 +465,45 @@
   color: var(--text-primary, #0f172a);
   word-break: break-word;
 }
+
+
+.monitor-container {container-type:inline-size; min-width:0}
+.monitor-container > *, .monitor-container .monitor-search-wrap {min-width:0}
+.monitor-header-actions,.monitor-header-row h1,.monitor-tabs-row {flex-wrap:wrap}
+.monitor-metrics-grid {grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.monitor-metric-card {padding:16px}
+.monitor-metric-card .metric-card-top {flex-wrap:wrap;gap:6px}
+.monitor-metric-card .metric-sub {line-height:1.35}
+.monitor-search-wrap {flex:1 1 260px}
+.monitor-controls-card .monitor-select {max-width:100%}
+.monitor-container .monitor-table-card .tbl :is(td,th) {min-width:0!important;white-space:normal;overflow-wrap:anywhere}
+.monitor-container .monitor-table-card .tbl td * {min-width:0;white-space:normal}
+.monitor-container .monitor-table-card .tbl td:last-child>div {flex-wrap:wrap}
+.monitor-container .monitor-table-card .user-avatar-circle {flex-shrink:0}
+@container (max-width:1090px){
+.monitor-container .monitor-metric-card {padding:12px}
+.monitor-metric-card .metric-icon-wrap {width:28px;height:28px;font-size:15px}
+.monitor-metric-card .metric-sub {display:none}
+.monitor-metric-card .metric-number {font-size:24px}
+.monitor-container .monitor-table-card .tbl :is(td,th) {padding:12px 8px}
+.monitor-table-card .user-avatar-circle {display:none}
+}
+@container (max-width:900px){
+.monitor-container .monitor-table-card .tbl,.monitor-table-card tbody {display:block;min-width:0;width:100%}
+.monitor-table-card .tbl thead {display:none}
+.monitor-table-card .tbl tr {display:grid;grid-template-columns:1fr auto;gap:8px;padding:16px;border-bottom:1px solid var(--border-light)}
+.monitor-container .monitor-table-card .tbl tr td {padding:0;border:none;text-align:left!important}
+.monitor-table-card .tbl tr td:nth-child(n+3) {grid-column:1/-1}
+.monitor-table-card .tbl tr td:last-child>div {justify-content:start!important}
+.monitor-metrics-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:570px){
+.monitor-metrics-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+.monitor-metric-card:last-child {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+.monitor-metric-card .metric-card-top {margin-bottom:0}
+.monitor-controls-card .monitor-select {width:100%}
+.monitor-table-card .tbl tr {grid-template-columns:minmax(0,1fr)}
+.monitor-tab-btn {font-size:12px;padding:9px}
+.monitor-controls-card .monitor-filters-row,.monitor-controls-card .monitor-tabs-row {padding:10px}
+.monitor-search-input {font-size:13px}
+}

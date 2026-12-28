@@ -52,20 +52,11 @@ export const NAV_ITEMS = {
       { id: 'teachers', label: 'Teachers', path: '/admin/teachers', icon: UserCheckIcon },
       { id: 'enrollments', label: 'Enrollments', path: '/admin/enrollments', icon: UserCheckIcon },
     ]},
-    { group: 'Academics', items: [
-      { id: 'courses', label: 'Courses', path: '/admin/courses', icon: BookOpenIcon },
+    { group: 'Examinations', items: [
       { id: 'batches', label: 'Batches', path: '/admin/batches', icon: BuildingIcon },
-      { id: 'timetable', label: 'Timetable', path: '/admin/timetable', icon: CalendarIcon },
-      { id: 'planner', label: 'Study Planner', path: '/admin/planner', icon: ClockIcon },
-      { id: 'materials', label: 'Materials', path: '/admin/materials', icon: BookOpenIcon },
-    ]},
-    { group: 'Operations', items: [
-      { id: 'attendance', label: 'Attendance', path: '/admin/attendance', icon: ClipboardIcon },
       { id: 'tests', label: 'Tests', path: '/admin/tests', icon: FileTextIcon },
-      { id: 'live-classes', label: 'Live Classes', path: '/admin/live-classes', icon: VideoIcon },
     ]},
     { group: 'Finance', items: [
-      { id: 'fees', label: 'Student Fees', path: '/admin/fees', icon: CurrencyIcon },
       { id: 'billing', label: 'Billing & Plan', path: '/admin/billing', icon: CurrencyIcon },
     ]},
     { group: 'Communication', items: [
@@ -82,12 +73,7 @@ export const NAV_ITEMS = {
 
   [ROLES.TEACHER]: [
     { id: 'home', label: 'Dashboard', path: '/teacher', icon: HomeIcon },
-    { id: 'attendance', label: 'Attendance', path: '/teacher/attendance', icon: ClipboardIcon },
     { id: 'tests', label: 'Tests', path: '/teacher/tests', icon: FileTextIcon },
-    { id: 'live-classes', label: 'Live Classes', path: '/teacher/live-classes', icon: VideoIcon },
-    { id: 'materials', label: 'Study Materials', path: '/teacher/materials', icon: BookOpenIcon },
-    { id: 'timetable', label: 'Schedule', path: '/teacher/timetable', icon: CalendarIcon },
-    { id: 'planner', label: 'Planner', path: '/teacher/planner', icon: ClockIcon },
     { id: 'students', label: 'Students', path: '/teacher/students', icon: UsersIcon },
     { id: 'announcements', label: 'Announcements', path: '/teacher/announcements', icon: MegaphoneIcon },
     { id: 'leaderboard', label: 'Leaderboard', path: '/leaderboard', icon: AwardIcon },
@@ -96,14 +82,8 @@ export const NAV_ITEMS = {
 
   [ROLES.STUDENT]: [
     { id: 'home', label: 'Dashboard', path: '/student', icon: HomeIcon },
-    { id: 'timetable', label: 'Timetable', path: '/student/timetable', icon: CalendarIcon },
     { id: 'tests', label: 'Tests', path: '/student/tests', icon: FileTextIcon },
-    { id: 'live-classes', label: 'Live Classes', path: '/student/live-classes', icon: VideoIcon },
-    { id: 'materials', label: 'Study Material', path: '/student/materials', icon: BookOpenIcon },
-    { id: 'planner', label: 'Study Planner', path: '/student/planner', icon: ClockIcon },
     { id: 'progress', label: 'Progress', path: '/student/progress', icon: TrendingUpIcon },
-    { id: 'attendance', label: 'Attendance', path: '/student/attendance', icon: ClipboardIcon },
-    { id: 'fees', label: 'Fee Status', path: '/student/fees', icon: CurrencyIcon },
     { id: 'announcements', label: 'Announcements', path: '/student/announcements', icon: MegaphoneIcon },
     { id: 'leaderboard', label: 'Leaderboard', path: '/student/leaderboard', icon: AwardIcon },
     { id: 'profile', label: 'My Profile', path: '/student/profile', icon: UsersIcon },
@@ -112,22 +92,20 @@ export const NAV_ITEMS = {
 
   [ROLES.PARENT]: [
     { id: 'home', label: 'Dashboard', path: '/parent', icon: HomeIcon },
-    { id: 'attendance', label: 'Attendance', path: '/parent/attendance', icon: ClipboardIcon },
+    { id: 'leaderboard', label: 'Rankings', path: '/parent/leaderboard', icon: AwardIcon },
     { id: 'progress', label: 'Progress', path: '/parent/progress', icon: TrendingUpIcon },
-    { id: 'fees', label: 'Fee Status', path: '/parent/fees', icon: CurrencyIcon },
-    { id: 'timetable', label: 'Timetable', path: '/parent/timetable', icon: CalendarIcon },
     { id: 'announcements', label: 'Announcements', path: '/parent/announcements', icon: MegaphoneIcon },
-    { id: 'leaderboard', label: 'Leaderboard', path: '/leaderboard', icon: AwardIcon },
     { id: 'settings', label: 'Settings', path: '/parent/settings', icon: SettingsIcon },
   ],
 };
 
 /* ─── Mobile Bottom Nav (max 5 items per role) ─── */
 export const MOBILE_NAV = {
-  [ROLES.INSTITUTE_ADMIN]: ['overview', 'students', 'attendance', 'tests', 'fees'],
-  [ROLES.TEACHER]: ['home', 'attendance', 'tests', 'materials', 'students'],
-  [ROLES.STUDENT]: ['home', 'timetable', 'tests', 'materials', 'progress'],
-  [ROLES.PARENT]: ['home', 'attendance', 'progress', 'fees', 'announcements'],
+  [ROLES.SUPER_ADMIN]: ['overview','institutes'],
+  [ROLES.INSTITUTE_ADMIN]: ['overview','students','batches','tests','reports'],
+  [ROLES.TEACHER]: ['home','tests','students','leaderboard'],
+  [ROLES.STUDENT]: ['home','tests','progress','leaderboard'],
+  [ROLES.PARENT]: ['home','progress','announcements','settings'],
 };
 
 /**
@@ -151,11 +129,6 @@ export const STATUS_CONFIG = {
   active: { label: 'Active', bg: '#D1FAE5', fg: '#059669' },
   draft: { label: 'Draft', bg: '#F3F4F6', fg: '#6B7280' },
   completed: { label: 'Completed', bg: '#DBEAFE', fg: '#2563EB' },
-  paid: { label: 'Paid', bg: '#D1FAE5', fg: '#059669' },
-  partial: { label: 'Partial', bg: '#FEF3C7', fg: '#D97706' },
-  overdue: { label: 'Overdue', bg: '#FEE2E2', fg: '#DC2626' },
-  present: { label: 'Present', bg: '#D1FAE5', fg: '#059669' },
-  absent: { label: 'Absent', bg: '#FEE2E2', fg: '#DC2626' },
   late: { label: 'Late', bg: '#FEF3C7', fg: '#D97706' },
 };
 
@@ -176,28 +149,6 @@ export const COLORS = {
   purpleLight: '#f5f3ff',
 };
 
-/* ─── Timetable Day Labels ─── */
-export const TT_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-
-/* ─── Timetable Subject Colors ─── */
-const SUBJECT_COLORS = [
-  ['#EFF6FF', '#2563EB'],
-  ['#FEF3C7', '#D97706'],
-  ['#D1FAE5', '#059669'],
-  ['#FEE2E2', '#DC2626'],
-  ['#F5F3FF', '#7C3AED'],
-  ['#FFF7ED', '#EA580C'],
-  ['#F0FDF4', '#16A34A'],
-  ['#FDF2F8', '#DB2777'],
-];
-
-export function getSubjectColor(subject) {
-  if (!subject) return SUBJECT_COLORS[0];
-  let hash = 0;
-  for (let i = 0; i < subject.length; i++) hash = subject.charCodeAt(i) + ((hash << 5) - hash);
-  return SUBJECT_COLORS[Math.abs(hash) % SUBJECT_COLORS.length];
-}
-
 /* ─── Question Types ─── */
 export const QUESTION_TYPES = [
   { value: 'mcq', label: 'Multiple Choice' },
@@ -208,20 +159,4 @@ export const DIFFICULTY_LEVELS = [
   { value: 'easy', label: 'Easy', color: '#10b981' },
   { value: 'medium', label: 'Medium', color: '#f59e0b' },
   { value: 'hard', label: 'Hard', color: '#ef4444' },
-];
-
-/* ─── Material Types ─── */
-export const MATERIAL_KINDS = [
-  { value: 'pdf', label: 'PDF Document', icon: '📄' },
-  { value: 'video', label: 'Video', icon: '🎬' },
-  { value: 'note', label: 'Notes', icon: '📝' },
-  { value: 'link', label: 'External Link', icon: '🔗' },
-  { value: 'other', label: 'Other', icon: '📎' },
-];
-
-/* ─── Attendance Statuses ─── */
-export const ATTENDANCE_OPTIONS = [
-  { value: 'present', label: 'Present', shortLabel: 'P', color: '#10b981' },
-  { value: 'absent', label: 'Absent', shortLabel: 'A', color: '#ef4444' },
-  { value: 'late', label: 'Late', shortLabel: 'L', color: '#f59e0b' },
 ];

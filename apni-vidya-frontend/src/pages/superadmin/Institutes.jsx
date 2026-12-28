@@ -1,3 +1,4 @@
+import AccountImport from '../../components/common/AccountImport'
 import React, { useState, useEffect } from 'react';
 import { GET, PUT, toast } from '../../utils/api';
 import { SkeletonTable } from '../../components/common/Skeleton';
@@ -72,7 +73,7 @@ export function Institutes() {
   };
 
   return (
-    <div className="animate-fade-in">
+    <div className="animate-fade-in"><AccountImport root done={load}/>
       <div className="page-header page-header-row">
         <div>
           <h1 className="h1">Institutes</h1>
@@ -87,7 +88,7 @@ export function Institutes() {
           ) : institutes.length === 0 ? (
             <EmptyState icon={BuildingIcon} title="No Institutes Found" />
           ) : (
-            <table className="tbl">
+            <table className="tbl institute-list">
               <thead>
                 <tr>
                   <th>Institute Name</th>
@@ -103,7 +104,7 @@ export function Institutes() {
                 {institutes.map(inst => (
                   <tr key={inst.id}>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{inst.name}</div>
+                      <div style={{ fontWeight: 600 }}>{inst.name} · {inst.institute_code}</div>
                       <div className="muted" style={{ fontSize: 12 }}>{inst.city || 'No city'}, {inst.state || 'No state'}</div>
                     </td>
                     <td>

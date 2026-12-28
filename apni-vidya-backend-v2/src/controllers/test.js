@@ -1,3 +1,4 @@
+const {openAttempt,lockExam,finishAttempt}=require('../services/onlineAttempts');
 const db = require('../config/db');
 const { hasInstituteAccess, hasBatchAccess, getStudentForUser, hasStudentAccess } = require('../utils/access');
 const { dispatch, resultAnnouncementBody } = require('../services/notifications');
@@ -8,7 +9,7 @@ async function getInstituteName(instituteId, client = db) {
 }
 
 async function hasTestAccess(user, testId) {
-  const t = await db.query('SELECT batch_id FROM tests WHERE id = $1', [testId]);
+  const t = await db.query('SELECT batch_id FROM tests WHERE id = $1 AND exam_type = \'online\'', [testId]);
   if (t.rows.length === 0) return false;
   return hasBatchAccess(user, t.rows[0].batch_id);
 }
@@ -23,7 +24,6 @@ async function create(req, res, next) {
     const {
       institute_id,
       batch_id,
-      course_id,
       title,
       subject,
       chapter,
@@ -44,9 +44,15 @@ async function create(req, res, next) {
       return res.status(400).json({ error: 'institute_id and batch_id are required' });
     }
 
-    if (!(await hasInstituteAccess(req.user, institute_id, client))) {
+    if (!(await hasInstituteAccess(req.user, institute_id, client)) || !await hasBatchAccess(req.user,batch_id,client) || !(await client.query('SELECT id FROM batches WHERE id=$1 AND institute_id=$2',[batch_id,institute_id])).rowCount) {
       await client.query('ROLLBACK');
       return res.status(403).json({ error: 'Not authorized for this institute' });
+    }
+
+    if ([start_date,end_date].some(v=>v && !Number.isFinite(Date.parse(v))) ||
+        (start_date && end_date && Date.parse(start_date)>=Date.parse(end_date))) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({error:'Choose a valid exam window. Closing must be after opening.'});
     }
 
     // Default test title if not provided: "Subject Assessment — DD Mon"
@@ -97,13 +103,13 @@ async function create(req, res, next) {
       if (subject) { params.push(subject); filters.push(`subject = $${params.length}`); }
       if (chapter) { params.push(chapter); filters.push(`chapter = $${params.length}`); }
       if (difficulty) { params.push(difficulty); filters.push(`difficulty = $${params.length}`); }
-      
+
       const qRes = await client.query(
         `SELECT id FROM questions WHERE ${filters.join(' AND ')} ORDER BY RANDOM() LIMIT $${params.length + 1}`,
         [...params, number_of_questions]
       );
       selectedQuestionIds = qRes.rows.map(r => r.id);
-      
+
       if (selectedQuestionIds.length === 0) {
         await client.query('ROLLBACK');
         return res.status(400).json({ error: 'No questions found matching criteria in the Question Bank' });
@@ -127,12 +133,11 @@ async function create(req, res, next) {
     const totalMarks = q.rows.reduce((s, r) => s + (Number(r.marks) || 1), 0);
 
     const test = await client.query(
-      `INSERT INTO tests (institute_id, batch_id, course_id, created_by, title, subject, chapter, difficulty, duration_min, total_marks, start_date, end_date, attempt_limit, marks_per_question, negative_marks_per_question, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'active') RETURNING *`,
+      `INSERT INTO tests (institute_id, batch_id, created_by, title, subject, chapter, difficulty, duration_min, total_marks, start_date, end_date, attempt_limit, marks_per_question, negative_marks_per_question, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'active') RETURNING *`,
       [
         institute_id,
         batch_id,
-        course_id || null,
         req.user.id,
         finalTitle,
         subject || 'General',
@@ -180,7 +185,7 @@ async function list(req, res, next) {
               (SELECT COUNT(*) FROM test_questions tq WHERE tq.test_id = t.id) AS question_count,
               (SELECT COUNT(*) FROM test_submissions ts WHERE ts.test_id = t.id) AS submission_count,
               (SELECT ROUND(AVG(100.0 * ts.score / NULLIF(ts.max_marks, 0)), 1) FROM test_submissions ts WHERE ts.test_id = t.id) AS avg_score_pct
-       FROM tests t WHERE t.batch_id = $1 ORDER BY t.created_at DESC`,
+       FROM tests t WHERE t.batch_id = $1 AND t.exam_type='online' ORDER BY t.created_at DESC`,
       [batch_id]
     );
     res.json(result.rows);
@@ -200,11 +205,12 @@ async function listForStudent(req, res, next) {
       `SELECT t.id, t.title, t.subject, t.chapter, t.duration_min, t.total_marks, t.status, t.created_at,
               t.start_date, t.end_date, t.attempt_limit, t.marks_per_question,
               (SELECT COUNT(*) FROM test_questions tq WHERE tq.test_id = t.id) AS question_count,
-              (SELECT COUNT(*) FROM test_submissions ts WHERE ts.test_id = t.id AND ts.student_id = $1) AS attempts_used,
+              GREATEST(COALESCE((SELECT MAX(attempt_number) FROM test_submissions WHERE test_id=t.id AND student_id=$1),0),
+                COALESCE((SELECT MAX(attempt_number) FROM online_attempts WHERE test_id=t.id AND student_id=$1 AND deadline<=now()),0)) AS attempts_used,
               ts.score, ts.max_marks, ts.rank, ts.submitted_at, ts.time_taken_min,
               CASE
                 WHEN t.start_date IS NOT NULL AND NOW() < t.start_date THEN 'upcoming'
-                WHEN t.end_date IS NOT NULL AND NOW() > t.end_date THEN 'closed'
+                WHEN t.end_date IS NOT NULL AND NOW() >= t.end_date THEN 'closed'
                 ELSE 'active'
               END AS window_status
        FROM tests t
@@ -213,7 +219,7 @@ async function listForStudent(req, res, next) {
          WHERE ts1.student_id = $1
          AND ts1.attempt_number = (SELECT MAX(attempt_number) FROM test_submissions WHERE test_id = ts1.test_id AND student_id = $1)
        ) ts ON ts.test_id = t.id
-       WHERE t.batch_id = $2
+       WHERE t.batch_id = $2 AND t.exam_type='online' AND t.is_published
        ORDER BY t.created_at DESC`,
       [student.id, student.batch_id]
     );
@@ -221,7 +227,7 @@ async function listForStudent(req, res, next) {
     const enriched = result.rows.map(row => {
       const attemptsUsed = parseInt(row.attempts_used || 0, 10);
       const attemptLimit = parseInt(row.attempt_limit || 1, 10);
-      const isSubmitted = attemptsUsed > 0;
+      const isSubmitted = !!row.submitted_at;
       const canAttempt = attemptsUsed < attemptLimit && row.window_status === 'active' && row.status === 'active';
 
       return {
@@ -230,12 +236,12 @@ async function listForStudent(req, res, next) {
         attempt_limit: attemptLimit,
         submitted: isSubmitted,
         can_attempt: canAttempt,
-        status_label: row.window_status === 'upcoming' 
-          ? 'Upcoming' 
-          : row.window_status === 'closed' 
-            ? 'Closed' 
-            : isSubmitted 
-              ? 'Completed' 
+        status_label: row.window_status === 'upcoming'
+          ? 'Upcoming'
+          : row.window_status === 'closed'
+            ? 'Closed'
+            : !isSubmitted && attemptsUsed>=attemptLimit ? 'Expired' : isSubmitted
+              ? 'Completed'
               : 'Available'
       };
     });
@@ -248,79 +254,43 @@ async function listForStudent(req, res, next) {
  * Full test delivery for active examination.
  * STRICT SECURITY: Never expose correct_index or explanation before submission!
  */
-async function getForStudent(req, res, next) {
+async function getForStudent(req,res,next) {
+  const client=await db.getClient();
   try {
-    const { test_id } = req.params;
-    const test = await db.query('SELECT * FROM tests WHERE id = $1', [test_id]);
-    if (test.rows.length === 0) return res.status(404).json({ error: 'Test not found' });
-
-    const testRow = test.rows[0];
-
-    let attemptsUsed = 0;
-    let lastSubmission = null;
-
-    // Authorization & Window check
-    if (req.user.role === 'student') {
-      const student = await getStudentForUser(req.user.id);
-      if (!student || student.batch_id !== testRow.batch_id) {
-        return res.status(403).json({ error: 'Not enrolled in this test\'s batch' });
+    const {test_id}=req.params;
+    await client.query('BEGIN');
+    let test,attempt,number;
+    if(req.user.role==='student'){
+      const requestNumber=req.method==='POST' ? req.body?.attempt_number??null : undefined;
+      const result=await openAttempt(client,req.user,test_id,requestNumber);
+      if(result.error){
+        await client.query('ROLLBACK');
+        return res.status(result.status).json({error:result.error});
       }
-
-      // Check upcoming window
-      if (testRow.start_date && new Date() < new Date(testRow.start_date)) {
-        return res.status(400).json({ error: `This test will open on ${new Date(testRow.start_date).toLocaleString()}` });
+      ({test,attempt,number}=result);
+    } else {
+      test=(await client.query("SELECT * FROM tests WHERE id=$1 AND exam_type='online'",[test_id])).rows[0];
+      if(!test || !await hasBatchAccess(req.user,test.batch_id,client)){
+        await client.query('ROLLBACK');
+        return res.status(403).json({error:'Not authorized for this test'});
       }
-      // Check closed window
-      if (testRow.end_date && new Date() > new Date(testRow.end_date)) {
-        return res.status(400).json({ error: 'This test window has closed.' });
-      }
-
-      // Check existing attempts
-      const prevSub = await db.query(
-        `SELECT id, score, max_marks, rank, submitted_at, time_taken_min, attempt_number
-         FROM test_submissions WHERE test_id = $1 AND student_id = $2 ORDER BY attempt_number DESC LIMIT 1`,
-        [test_id, student.id]
-      );
-      if (prevSub.rows.length > 0) {
-        attemptsUsed = prevSub.rows[0].attempt_number;
-        lastSubmission = prevSub.rows[0];
-      }
-    } else if (!(await hasBatchAccess(req.user, testRow.batch_id))) {
-      return res.status(403).json({ error: 'Not authorized for this test' });
     }
-
-    // Retrieve questions WITHOUT correct answers
-    const questions = await db.query(
-      `SELECT q.id, q.subject, q.topic, q.type, q.text, q.options, q.marks, q.negative_marks, tq.position
-       FROM test_questions tq JOIN questions q ON tq.question_id = q.id
-       WHERE tq.test_id = $1 ORDER BY tq.position`,
-      [test_id]
-    );
-
-    // Sanitize test row to remove internal sensitive data
-    const sanitizedTest = {
-      id: testRow.id,
-      title: testRow.title,
-      subject: testRow.subject,
-      chapter: testRow.chapter,
-      difficulty: testRow.difficulty,
-      duration_min: testRow.duration_min,
-      total_marks: testRow.total_marks,
-      attempt_limit: testRow.attempt_limit,
-      start_date: testRow.start_date,
-      end_date: testRow.end_date,
-    };
-
-    const isCompleted = attemptsUsed >= (testRow.attempt_limit || 1);
-
-    res.json({
-      test: sanitizedTest,
-      questions: questions.rows,
-      already_completed: isCompleted,
-      attempts_used: attemptsUsed,
-      submission: lastSubmission
+    const reveal=attempt || req.user.role!=='student';
+    const {rows}=await client.query(reveal ?
+      `SELECT q.id,q.subject,q.topic,q.type,q.text,q.options,q.marks,q.negative_marks,tq.position
+       FROM test_questions tq JOIN questions q ON tq.question_id=q.id
+       WHERE tq.test_id=$1 ORDER BY tq.position` :
+      'SELECT COUNT(*)::int AS count FROM test_questions WHERE test_id=$1',[test_id]);
+    const {id,title,subject,chapter,difficulty,duration_min,total_marks,attempt_limit,start_date,end_date}=test;
+    const {rows:[{server_now}]}=await client.query('SELECT clock_timestamp() AS server_now');
+    await client.query('COMMIT');
+    res.set('Cache-Control','no-store').json({
+      test:{id,title,subject,chapter,difficulty,duration_min,total_marks,attempt_limit,start_date,end_date},
+      questions:reveal?rows:[],question_count:reveal?rows.length:rows[0].count,
+      attempt,attempt_number:number,server_now
     });
-  } catch (err) { next(err); }
+  } catch(err){await client.query('ROLLBACK');next(err)}
+  finally{client.release()}
 }
 
 /**
@@ -331,48 +301,19 @@ async function submit(req, res, next) {
   try {
     await client.query('BEGIN');
     const { test_id } = req.params;
-    const { answers, time_taken_min, security_events, auto_submitted } = req.body;
-
-    const student = await getStudentForUser(req.user.id, client);
-    if (!student) {
+    const { answers, attempt_id, security_events, auto_submitted } = req.body;
+    const locked=await lockExam(client,req.user,test_id);
+    if(locked.error){
       await client.query('ROLLBACK');
-      return res.status(403).json({ error: 'Only enrolled students can submit tests' });
+      return res.status(locked.status).json({error:locked.error});
     }
-
-    const test = await client.query('SELECT * FROM tests WHERE id = $1', [test_id]);
-    if (test.rows.length === 0) {
+    const {test:testRow,student}=locked;
+    const attempt=await finishAttempt(client,testRow,student,attempt_id);
+    if (!attempt){
       await client.query('ROLLBACK');
-      return res.status(404).json({ error: 'Test not found' });
+      return res.status(409).json({error:'Attempt missing, already submitted or expired. Check your results.'});
     }
-
-    const testRow = test.rows[0];
-
-    if (student.batch_id !== testRow.batch_id) {
-      await client.query('ROLLBACK');
-      return res.status(403).json({ error: 'This test is not assigned to your batch' });
-    }
-
-    // Check attempt limits
-    const prevAttempts = await client.query(
-      'SELECT MAX(attempt_number) as max_attempt FROM test_submissions WHERE test_id = $1 AND student_id = $2',
-      [test_id, student.id]
-    );
-    const prevMax = prevAttempts.rows[0].max_attempt || 0;
-    const attempt_number = prevMax + 1;
-    
-    if (attempt_number > testRow.attempt_limit) {
-      await client.query('ROLLBACK');
-      const lastSub = await db.query(
-        `SELECT id, score, max_marks, rank, submitted_at, time_taken_min, attempt_number
-         FROM test_submissions WHERE test_id = $1 AND student_id = $2 ORDER BY attempt_number DESC LIMIT 1`,
-        [test_id, student.id]
-      );
-      return res.status(400).json({
-        error: 'Attempt limit reached for this test',
-        already_completed: true,
-        submission: lastSub.rows[0] || null
-      });
-    }
+    const {attempt_number,minutes:time_taken_min}=attempt;
 
     // Auto-grade objective MCQs against correct_index
     const questions = await client.query(
@@ -408,17 +349,8 @@ async function submit(req, res, next) {
 
     // Record submission with anti-cheat audit log
     const submission = await client.query(
-      `INSERT INTO test_submissions (test_id, student_id, answers, score, max_marks, attempt_number, time_taken_min, security_events, auto_submitted, status, submitted_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'submitted', now())
-       ON CONFLICT (test_id, student_id, attempt_number)
-       DO UPDATE SET
-         answers = EXCLUDED.answers,
-         score = EXCLUDED.score,
-         time_taken_min = EXCLUDED.time_taken_min,
-         security_events = EXCLUDED.security_events,
-         auto_submitted = EXCLUDED.auto_submitted,
-         status = 'submitted',
-         submitted_at = now()
+      `INSERT INTO test_submissions (test_id, student_id, answers, score, max_marks, attempt_number, time_taken_min, security_events, auto_submitted, status, started_at, submitted_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'submitted',$10,$11)
        RETURNING *`,
       [
         test_id,
@@ -429,7 +361,7 @@ async function submit(req, res, next) {
         attempt_number,
         time_taken_min || 0,
         JSON.stringify(security_events || []),
-        Boolean(auto_submitted)
+        Boolean(auto_submitted),attempt.started_at,attempt.finished_at
       ]
     );
 
@@ -525,6 +457,7 @@ async function resultDetail(req, res, next) {
     if (req.user.role === 'student') {
       const student = await getStudentForUser(req.user.id);
       if (!student) return res.status(403).json({ error: 'Student not found' });
+      if(req.query.student_id&&req.query.student_id!==student.id)return res.status(403).json({error:'Access denied'});
       studentId = student.id;
     } else {
       studentId = req.query.student_id;
@@ -532,6 +465,9 @@ async function resultDetail(req, res, next) {
 
     if (!studentId) return res.status(400).json({ error: 'student_id is required' });
 
+    const exam=(await db.query('SELECT exam_type,batch_id,institute_id FROM tests WHERE id=$1',[test_id])).rows[0]
+    if(!exam || req.user.institute_id&&exam.institute_id!==req.user.institute_id || !(['teacher','institute_admin'].includes(req.user.role)?await hasBatchAccess(req.user,exam.batch_id):await hasStudentAccess(req.user,studentId)))return res.status(403).json({error:'Access denied'})
+    if(exam.exam_type==='omr')return await require('./omr').report(req,res,studentId)
     // Fetch latest submission for this student on this test
     const subQuery = await db.query(
       `SELECT ts.*, u.full_name AS student_name
@@ -549,7 +485,7 @@ async function resultDetail(req, res, next) {
     const sub = subQuery.rows[0];
 
     // Fetch test details
-    const testQuery = await db.query('SELECT * FROM tests WHERE id = $1', [test_id]);
+    const testQuery = await db.query('SELECT * FROM tests WHERE id = $1 AND exam_type=\'online\'', [test_id]);
     const test = testQuery.rows[0];
 
     // Fetch all test questions with correct_index revealed for post-submission review
@@ -562,8 +498,8 @@ async function resultDetail(req, res, next) {
 
     let correct = 0, wrong = 0, skipped = 0;
     const questions = qQuery.rows.map(q => {
-      const ans = (sub.answers && sub.answers[q.id] !== undefined && sub.answers[q.id] !== null) 
-        ? Number(sub.answers[q.id]) 
+      const ans = (sub.answers && sub.answers[q.id] !== undefined && sub.answers[q.id] !== null)
+        ? Number(sub.answers[q.id])
         : null;
 
       let status = 'skipped';
@@ -721,7 +657,7 @@ async function batchAnalytics(req, res, next) {
       return res.status(403).json({ error: 'Not authorized for this test' });
     }
 
-    const testRes = await db.query('SELECT * FROM tests WHERE id = $1', [test_id]);
+    const testRes = await db.query('SELECT * FROM tests WHERE id = $1 AND exam_type=\'online\'', [test_id]);
     if (testRes.rows.length === 0) return res.status(404).json({ error: 'Test not found' });
     const test = testRes.rows[0];
 
@@ -976,7 +912,7 @@ async function studentReportCard(req, res, next) {
     // All tests taken by this student
     const submissions = await db.query(
       `SELECT ts.id, ts.test_id, ts.score, ts.max_marks, ts.rank, ts.submitted_at, ts.time_taken_min, ts.attempt_number,
-              t.title AS test_title, t.subject, t.duration_min,
+              t.title AS test_title, t.subject, t.duration_min,t.exam_type,
               ROUND(100.0 * ts.score / NULLIF(ts.max_marks, 0), 1) AS percentage
        FROM test_submissions ts
        JOIN tests t ON ts.test_id = t.id
@@ -996,8 +932,8 @@ async function studentReportCard(req, res, next) {
       const totalPct = testHistory.reduce((sum, t) => sum + Number(t.percentage || 0), 0);
       avgScorePct = Math.round(totalPct / testsTaken);
       highestScorePct = Math.max(...testHistory.map(t => Number(t.percentage || 0)));
-      const totalTime = testHistory.reduce((sum, t) => sum + Number(t.time_taken_min || 0), 0);
-      avgTimeMin = Math.round((totalTime / testsTaken) * 10) / 10;
+      const timed=testHistory.filter(t=>t.exam_type!=='omr'&&t.time_taken_min!=null)
+      avgTimeMin=timed.length?Math.round(timed.reduce((s,r)=>s+Number(r.time_taken_min),0)*10/timed.length)/10:null;
     }
 
     // Performance by Subject
@@ -1085,7 +1021,7 @@ async function gradeSubjective(req, res, next) {
       if (Number(ans) === Number(q.correct_index)) newScore += (Number(q.marks) || 1);
       else newScore -= (Number(q.negative_marks) || 0);
     }
-    
+
     for (const qId of Object.keys(updatedMarks)) {
       newScore += (Number(updatedMarks[qId]) || 0);
     }
@@ -1128,7 +1064,7 @@ async function attempts(req, res, next) {
     const { test_id } = req.params;
     const student = await getStudentForUser(req.user.id);
     if (!student) return res.status(403).json({ error: 'Students only' });
-    
+
     const result = await db.query(
       `SELECT id, score, max_marks, rank, submitted_at, time_taken_min, attempt_number
        FROM test_submissions

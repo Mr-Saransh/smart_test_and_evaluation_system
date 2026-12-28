@@ -1,3 +1,4 @@
+import {Report} from '../../omr/Results'
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { GET, toast } from '../../utils/api';
@@ -90,6 +91,7 @@ export function DetailedReport() {
   }
 
   if (!report) return null;
+  if(report.omr)return <Report r={report} back={handleBack}/>;
 
   const { test, submission, stats, subject_breakdown, insights, questions } = report;
 

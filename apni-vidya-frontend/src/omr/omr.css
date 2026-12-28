@@ -1,0 +1,296 @@
+.omr {
+  --ink: var(--text-primary, #15233f);
+  --brand: var(--color-primary, #4f46e5);
+  color: var(--ink);
+  min-width: 0;
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  padding-bottom: calc(80px + env(safe-area-inset-bottom));
+}
+.omr * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.omr h1,
+.omr h2,
+.omr h3 {
+  line-height: 1.3;
+  margin: 10px 0;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.omr h1 {
+  font-size: clamp(20px, 3vw, 27px);
+}
+.omr h2 {
+  font-size: 19px;
+}
+.omr h3 {
+  font-size: 16px;
+}
+.omr p {
+  margin: 7px 0 12px;
+  color: var(--text-secondary, #475569);
+}
+.omr summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 6px 0;
+}
+.omr .panel,
+.omr [role='alert'] {
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border-color, #d9e0ed);
+  border-radius: 14px;
+  padding: clamp(12px, 2vw, 22px);
+  margin: 12px 0;
+}
+.omr [role='alert'] {
+  border-color: #d97706;
+}
+.omr fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.omr .bar,
+.omr .actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.omr .actions {
+  position: sticky;
+  z-index: 5;
+  bottom: 8px;
+  background: var(--bg-card, #fff);
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 10px;
+  box-shadow: 0 3px 14px #14224014;
+}
+.omr button,
+.omr .file {
+  color: var(--ink);
+  background: var(--bg-card, #fff);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.35;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 8px 12px;
+  cursor: pointer;
+  max-width: 100%;
+  white-space: normal;
+}
+.omr button:hover,
+.omr .file:hover {
+  border-color: var(--brand);
+}
+.omr button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.omr button.primary,
+.omr button[aria-pressed='true'] {
+  background: var(--brand);
+  color: white;
+  border-color: var(--brand);
+}
+.omr label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.omr input:not([type='checkbox']),
+.omr select,
+.omr textarea {
+  display: block;
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg-card, #fff);
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  width: 100%;
+  padding: 9px;
+  margin: 5px 0 10px;
+  font-weight: 400;
+}
+.omr textarea {
+  min-height: 75px;
+  resize: vertical;
+}
+.omr .file input[type='file'] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  padding: 0;
+}
+.omr .file:focus-within {
+  outline: 2px solid var(--brand);
+}
+.omr .line {
+  border-top: 1px solid #e1e7ef;
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.omr .fields,
+.omr .split,
+.omr .grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+.omr .split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.omr .grid {
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  max-height: 36dvh;
+  overflow: auto;
+  padding: 5px;
+  margin: 10px 0;
+}
+.omr .grid.names {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+.omr .grid button {
+  padding: 5px;
+}
+.omr small {
+  display: block;
+}
+.omr [aria-current='true'] {
+  outline: 3px solid var(--brand);
+}
+.omr .correct {
+  background: #dcfce7;
+  color: #166534;
+}
+.omr .incorrect {
+  background: #ffe4e6;
+  color: #9f1239;
+}
+.omr .blank {
+  background: #fef3c7;
+  color: #854d0e;
+}
+.omr .review,
+.omr .invalid {
+  background: #f3e8ff;
+  color: #6b21a8;
+}
+.omr .lens {
+  position: relative;
+  background: #0f172a;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.omr video {
+  display: block;
+  max-height: 54dvh;
+  width: 100%;
+  object-fit: contain;
+}
+.omr .guide {
+  position: absolute;
+  inset: 8%;
+  border: 1px dashed #fff;
+}
+.omr .guide i {
+  position: absolute;
+  display: block;
+  width: 14px;
+  height: 14px;
+  background: #ffbf35;
+  border: 1px solid white;
+}
+.omr .guide i:nth-child(2),
+.omr .guide i:nth-child(3) {
+  right: 0;
+}
+.omr .guide i:nth-child(n + 3) {
+  bottom: 0;
+}
+.omr .guide .found {
+  background: #22c55e;
+}
+.omr .scroll {
+  overflow: auto;
+}
+.omr table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+.omr th,
+.omr td {
+  text-align: left;
+  border-bottom: 1px solid #dce3ef;
+  padding: 10px;
+  white-space: nowrap;
+}
+.omr tr.other {
+  display: none;
+}
+.omr meter,
+.omr progress {
+  accent-color: var(--brand);
+  max-width: 100%;
+}
+.omr a {
+  color: var(--brand);
+  text-decoration: underline;
+}
+@media (max-width: 840px) {
+  .omr .split {
+    display: block;
+  }
+  .omr .actions {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+  .omr button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .omr input:not([type='checkbox']),
+  .omr textarea,
+  .omr select {
+    font-size: 16px;
+  }
+}
+@media print {
+  body:has(.omr) *:has(.omr) {
+    overflow: visible !important;
+    height: auto !important;
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  body:has(.omr) :is(header, aside, nav, .no-print, .actions, .sidebar, .bottom-nav) {
+    display: none !important;
+  }
+  .omr tr.other {
+    display: table-row;
+  }
+  .omr table {
+    font-size: 9px;
+  }
+  .omr td,
+  .omr th {
+    white-space: normal;
+    padding: 3px;
+  }
+  .omr article {
+    break-inside: avoid;
+  }
+  .omr .scroll {
+    overflow: visible;
+  }
+}

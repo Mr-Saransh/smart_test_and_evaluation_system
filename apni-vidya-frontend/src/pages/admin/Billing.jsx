@@ -4,8 +4,8 @@ import { GET, payInstituteSubscription, toast } from '../../utils/api';
 import { formatCurrency, formatDate } from '../../utils/helpers';
 import { SkeletonCard, SkeletonTable } from '../../components/common/Skeleton';
 import { EmptyState } from '../../components/common/EmptyState';
-import { 
-  CreditCard, Shield, CheckCircle2, AlertCircle, Clock, Users, Building, 
+import {
+  CreditCard, Shield, CheckCircle2, AlertCircle, Clock, Users, Building,
   ArrowRight, RefreshCw, Receipt, HelpCircle, Sparkles, Check
 } from 'lucide-react';
 
@@ -100,15 +100,15 @@ export function Billing() {
 
       {/* Hero Status Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 20, marginBottom: 28 }}>
-        
+
         {/* Status Card */}
-        <div 
-          className="card" 
-          style={{ 
-            background: isExpired 
-              ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.08) 0%, var(--bg-surface) 100%)' 
-              : isTrial 
-              ? 'linear-gradient(135deg, rgba(79, 70, 229, 0.08) 0%, var(--bg-surface) 100%)' 
+        <div
+          className="card"
+          style={{
+            background: isExpired
+              ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.08) 0%, var(--bg-surface) 100%)'
+              : isTrial
+              ? 'linear-gradient(135deg, rgba(79, 70, 229, 0.08) 0%, var(--bg-surface) 100%)'
               : 'linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, var(--bg-surface) 100%)',
             border: isExpired ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid var(--border-light)',
             position: 'relative',
@@ -122,7 +122,7 @@ export function Billing() {
               </span>
               <h3 style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 800 }}>Apni Vidya Pro</h3>
             </div>
-            <span 
+            <span
               className="badge"
               style={{
                 background: isActive ? '#d1fae5' : isTrial ? '#e0e7ff' : '#fee2e2',
@@ -188,7 +188,7 @@ export function Billing() {
         </div>
 
         {/* Amount Due / Payment Action Card */}
-        <div 
+        <div
           className="card"
           style={{
             background: 'var(--gradient-brand)',
@@ -242,16 +242,16 @@ export function Billing() {
       </div>
 
       {/* Plan Features & Batch Distribution Breakdown */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24, marginBottom: 32 }}>
-        
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px,100%), 1fr))', gap: 24, marginBottom: 32 }}>
+
         {/* Batch Breakdown */}
         <div className="card" style={{ padding: 24 }}>
           <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 16px' }}>Student Count by Batch</h3>
           {data?.batches && data.batches.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {data.batches.map(b => (
-                <div 
-                  key={b.id} 
+                <div
+                  key={b.id}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -272,7 +272,7 @@ export function Billing() {
                 </div>
               ))}
               {data?.unassigned_students > 0 && (
-                <div 
+                <div
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -300,13 +300,13 @@ export function Billing() {
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {[
-              "Unlimited Batches & Courses",
-              "Automated Test Engine & Instant AI-Powered Evaluation",
+              "Batches and question banks",
+              "Timed tests with automatic MCQ scoring",
               "QR Code Self-Enrollment & Admissions Portal",
               "Individual Student Portals & Parent Tracking Dashboards",
-              "Study Material Sharing & Live Class Integration",
-              "Daily Attendance & Automated Fee Collection Module",
-              "Class Timetable & Study Planner Tools"
+              "Multiple paper sets and printable OMR sheets",
+              "Smartphone scanning and manual review",
+              "Batch analytics and individual reports"
             ].map((feat, idx) => (
               <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
                 <div style={{ width: 20, height: 20, borderRadius: '50%', background: '#d1fae5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>

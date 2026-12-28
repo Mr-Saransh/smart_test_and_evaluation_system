@@ -28,7 +28,10 @@ export function TestPlayer() {
   const [answers, setAnswers] = useState({});
   const [markedForReview, setMarkedForReview] = useState({});
   const [timeRemaining, setTimeRemaining] = useState(0);
-  const [startTime, setStartTime] = useState(0);
+  const deadline = useRef(0);
+  const [starting,setStarting] = useState(false);
+  const pending = useRef(false);
+  const autoSent = useRef(false);
   const [currentIndex, setCurrentIndex] = useState(0);
 
   // Palette drawer state (closed on mobile by default)
@@ -55,69 +58,19 @@ export function TestPlayer() {
     }
   }, []);
 
-  // Load Test Data and Sync Local Attempt
+  // The rules preview contains no questions until the server has opened an attempt.
   useEffect(() => {
-    if (!user || !test_id) return;
-    const sessionKey = `av2_test_session_${test_id}_${user.id}`;
-
-    GET(`/tests/student/${test_id}`)
-      .then(res => {
-        setData(res);
-
-        // If student already completed all attempts, exit fullscreen and show result screen immediately
-        if (res.already_completed) {
-          if (user) {
-            localStorage.removeItem(sessionKey);
-          }
-          if (document.fullscreenElement) {
-            document.exitFullscreen().catch(() => {});
-          }
-          setSubmitted(true);
-          setHasStarted(false);
-          setResult(res.submission || { score: 0, max_marks: res.test?.total_marks || 0 });
-          setSubmitReason('You have already completed all attempts for this assessment.');
-          return;
-        }
-
-        const durationSec = (res.test.duration_min || 30) * 60;
-
-        try {
-          const cached = localStorage.getItem(sessionKey);
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            const elapsed = Math.floor((Date.now() - parsed.startTime) / 1000);
-            const remain = Math.max(0, durationSec - elapsed);
-
-            setAnswers(parsed.answers || {});
-            setMarkedForReview(parsed.markedForReview || {});
-            setStartTime(parsed.startTime || Date.now());
-            setTimeRemaining(remain);
-            setSecurityEvents(parsed.securityEvents || []);
-            setHasStarted(Boolean(parsed.hasStarted));
-
-            if (remain <= 0 && parsed.hasStarted) {
-              handleSubmit(true, 'Test resumed after timer expired.');
-            }
-          } else {
-            const now = Date.now();
-            setStartTime(now);
-            setTimeRemaining(durationSec);
-            localStorage.setItem(
-              sessionKey,
-              JSON.stringify({ startTime: now, answers: {}, markedForReview: {}, securityEvents: [], hasStarted: false })
-            );
-          }
-        } catch (e) {
-          setStartTime(Date.now());
-          setTimeRemaining(durationSec);
-        }
+    let active=true;
+    setLoading(true);
+    setHasStarted(false);
+    GET('/tests/student/'+test_id)
+      .then(res=>{if(active)setData(res)})
+      .catch(err=>{
+        if(active){toast(err.message);navigate('/student/tests')}
       })
-      .catch(err => {
-        toast(err.message || 'Failed to load assessment');
-        navigate('/student/tests');
-      })
-      .finally(() => setLoading(false));
-  }, [test_id, user, navigate]);
+      .finally(()=>{if(active)setLoading(false)});
+    return ()=>{active=false};
+  }, [test_id,user.id,navigate]);
 
   // Log Security Violation
   const logSecurityViolation = useCallback((type, details) => {
@@ -142,14 +95,14 @@ export function TestPlayer() {
 
   // Final Submit Handler
   const handleSubmit = async (isAuto = false, customReason = '') => {
-    if (submitted || submitting) return;
+    if (submitted || pending.current || !data?.attempt) return;
+    pending.current=true;
     setSubmitting(true);
-    const timeTakenMin = Math.max(1, Math.round((Date.now() - startTime) / 60000));
 
     try {
       const res = await POST(`/tests/${test_id}/submit`, {
         answers,
-        time_taken_min: timeTakenMin,
+        attempt_id: data.attempt.id,
         security_events: securityEvents,
         auto_submitted: Boolean(isAuto)
       });
@@ -166,24 +119,14 @@ export function TestPlayer() {
       }
       toast(isAuto ? 'Assessment auto-submitted.' : 'Assessment submitted successfully!', 'success');
     } catch (err) {
-      if (document.fullscreenElement) {
-        document.exitFullscreen().catch(() => {});
-      }
-      if (user) {
-        localStorage.removeItem(`av2_test_session_${test_id}_${user.id}`);
-      }
-
-      if (err.message && err.message.toLowerCase().includes('attempt limit')) {
-        setSubmitted(true);
-        setHasStarted(false);
-        setResult(err.submission || result || { score: 0, max_marks: data?.test?.total_marks || 0 });
-        setSubmitReason('Assessment already submitted (Attempt limit reached).');
-        toast('Assessment already recorded. Redirecting to evaluation report...', 'info');
-        setTimeout(() => navigate(`/report/${test_id}`), 1200);
+      if ([400,403,404,409,410].includes(err.status)) {
+        if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+        navigate('/student/tests',{replace:true});
       } else {
-        toast(err.message || 'Error submitting assessment');
+        toast('Submission not confirmed. Check your connection and retry before the deadline.');
       }
     } finally {
+      pending.current=false;
       setSubmitting(false);
       setShowConfirmModal(false);
     }
@@ -261,23 +204,28 @@ export function TestPlayer() {
       document.removeEventListener('paste', handleCopyPaste);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [hasStarted, submitted, showWarningOverlay, answers, startTime, logSecurityViolation]);
+  }, [hasStarted, submitted, showWarningOverlay, answers, data, logSecurityViolation]);
 
-  // Server-Aware Countdown Timer
+  // Derive display time from the server interval and a monotonic clock.
+  const latestSubmit = useRef(null);
+  latestSubmit.current=handleSubmit;
   useEffect(() => {
-    if (loading || submitted || timeRemaining <= 0 || !hasStarted) return;
-    const timer = setInterval(() => {
-      setTimeRemaining(prev => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          handleSubmit(true, "Time expired! Assessment auto-submitted.");
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [loading, submitted, timeRemaining, hasStarted]);
+    if (!hasStarted || submitted) return;
+    const timer=setInterval(()=>{
+      const ms=deadline.current-performance.now();
+      setTimeRemaining(Math.max(0,Math.ceil(ms/1000)));
+      if(ms<=0 && !pending.current){
+        clearInterval(timer);
+        if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+        toast('Time is up. Check your recorded result.');
+        navigate('/student/tests',{replace:true});
+      } else if(ms>0 && ms<=2000 && !pending.current && !autoSent.current){
+        autoSent.current=true;
+        latestSubmit.current(true,'Automatically submitted before the deadline.');
+      }
+    },200);
+    return ()=>clearInterval(timer);
+  },[hasStarted,submitted,navigate]);
 
   // Protect Unload
   useEffect(() => {
@@ -343,18 +291,43 @@ export function TestPlayer() {
   };
 
   // Pre-Exam Start Action (Enter Fullscreen)
-  const startTest = () => {
+  const startTest = async () => {
+    if(starting)return;
+    setStarting(true);
     const elem = document.documentElement;
     if (elem.requestFullscreen) {
       elem.requestFullscreen().catch(() => {
         toast('Please enable fullscreen in your browser settings to proceed.');
       });
     }
-    setHasStarted(true);
+    try {
+      const before=performance.now();
+      const res=await POST('/tests/'+test_id+'/start',{attempt_number:data.attempt_number});
+      const remaining=Date.parse(res.attempt.deadline)-Date.parse(res.server_now);
+      deadline.current=before+remaining;
+      const key='av2_test_session_'+test_id+'_'+user.id;
+      let saved={};
+      try {
+        const cache=JSON.parse(localStorage.getItem(key)||'{}');
+        if(cache.attemptId===res.attempt.id)saved=cache;
+        else localStorage.setItem(key,JSON.stringify({attemptId:res.attempt.id}));
+      } catch {}
+      setAnswers(saved.answers||{});
+      setMarkedForReview(saved.markedForReview||{});
+      setSecurityEvents(saved.securityEvents||[]);
+      setData(res);
+      autoSent.current=false;
+      setTimeRemaining(Math.max(0,Math.ceil((deadline.current-performance.now())/1000)));
+      setHasStarted(true);
+    } catch {
+      if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+      navigate('/student/tests',{replace:true});
+    } finally {setStarting(false)}
+
   };
 
   const handleSafeExit = () => {
-    if (window.confirm('Are you sure you want to exit this assessment? Your current session will be saved locally.')) {
+    if (window.confirm('Are you sure you want to exit this assessment? Your exam clock will keep running.')) {
       if (document.fullscreenElement) {
         document.exitFullscreen().catch(() => {});
       }
@@ -377,7 +350,7 @@ export function TestPlayer() {
   const unansweredCount = totalQuestions - answeredCount;
   const reviewCount = Object.values(markedForReview).filter(Boolean).length;
 
-  if (loading) {
+  if (loading || !data) {
     return (
       <div style={{ padding: 60, textAlign: 'center', maxWidth: 600, margin: '0 auto' }}>
         <div className="skeleton" style={{ height: 32, width: '60%', margin: '0 auto 20px' }}></div>
@@ -455,7 +428,7 @@ export function TestPlayer() {
           <div className="g3" style={{ marginBottom: 24 }}>
             <div className="card" style={{ padding: 12, background: 'var(--bg-subtle)', textAlign: 'center' }}>
               <div className="muted" style={{ fontSize: 11, fontWeight: 700 }}>QUESTIONS</div>
-              <div style={{ fontSize: 18, fontWeight: 800 }}>{data.questions.length}</div>
+              <div style={{ fontSize: 18, fontWeight: 800 }}>{data.question_count}</div>
             </div>
             <div className="card" style={{ padding: 12, background: 'var(--bg-subtle)', textAlign: 'center' }}>
               <div className="muted" style={{ fontSize: 11, fontWeight: 700 }}>TOTAL MARKS</div>
@@ -477,12 +450,15 @@ export function TestPlayer() {
               <li>Switching tabs, minimizing the browser, or losing window focus is monitored.</li>
               <li>Text copy/paste and right-click context menus are disabled.</li>
               <li>Accumulating <strong>{MAX_WARNINGS} warnings</strong> will result in automatic submission.</li>
-              <li>The server timer auto-submits your test when time runs out.</li>
+              <li>The server stops accepting answers at the earlier of your time limit and the scheduled close. Leaving or refreshing does not pause the clock. Expired attempts count toward your limit.</li>
+              {data.test.end_date && <li>Scheduled close {new Date(data.test.end_date).toLocaleString()}</li>}
+              {data.attempt && <li>Attempt in progress. Deadline {new Date(data.attempt.deadline).toLocaleString()}</li>}
+              <li>Automatic submission starts two seconds before the deadline. Submit earlier on slow connections.</li>
             </ul>
           </div>
 
-          <button className="btn bp w-full" style={{ padding: '14px 24px', fontSize: 16, justifyContent: 'center' }} onClick={startTest}>
-            Accept Rules & Begin Examination
+          <button className="btn bp w-full" style={{ padding: '14px 24px', fontSize: 16, justifyContent: 'center' }} disabled={starting} onClick={startTest}>
+            {starting ? "Connecting…" : data.attempt ? "Resume Examination" : "Accept Rules & Begin Examination"}
           </button>
         </div>
       </div>

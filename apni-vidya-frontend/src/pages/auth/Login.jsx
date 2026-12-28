@@ -17,18 +17,16 @@ export function Login() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  React.useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.get('mode') === 'admin' || params.get('portal') === 'admin') {
-      setIdentifier('admin');
-      setPassword('admin123');
-    }
-  }, [location.search]);
+  const [method,methodSet]=useState('account'),[institute_code,codeSet]=useState(''),[notice,say]=useState('')
+  const identity={public_id:identifier,institute_code}
+  async function requestCode(){
+    try{say((await POST('/auth/login/otp',identity)).message)}catch(e){setError(e.message)}
+  }
 
   const handleLogin = async (e) => {
     e.preventDefault();
     if (!identifier || !password) {
-      setError('Please enter both email/phone and password');
+      setError('Complete all sign-in fields');
       return;
     }
 
@@ -36,7 +34,7 @@ export function Login() {
     setError('');
 
     try {
-      const res = await POST('/auth/login', { identifier, password });
+      const res = await POST('/auth/login',method==='account'?{identifier,password}:{...identity,[method]:password});
       login(res.user, res.token);
 
       if (res.user.must_reset_password) {
@@ -56,11 +54,11 @@ export function Login() {
         parent: '/parent',
         super_admin: '/superadmin'
       };
-      
-      const from = location.state?.from?.pathname && location.state.from.pathname !== '/' 
-        ? location.state.from.pathname 
+
+      const from = location.state?.from?.pathname && location.state.from.pathname !== '/'
+        ? location.state.from.pathname
         : rolePaths[res.user.role] || '/';
-        
+
       navigate(from, { replace: true });
     } catch (err) {
       setError(err.message || 'Login failed. Please check your credentials.');
@@ -90,8 +88,7 @@ export function Login() {
           <div className="auth-hero">
             <h2>The smarter way to power your institute.</h2>
             <p>
-              Automate admissions, batch timetables, attendance, digital exams, fee collections,
-              and real-time parent reports — all in one modern platform.
+              Run online tests, scan paper exams and track academic progress in one place.
             </p>
 
             <div className="auth-hero-features">
@@ -101,18 +98,18 @@ export function Login() {
               </div>
               <div className="auth-hero-feat-item">
                 <span className="auth-hero-feat-bullet">✓</span>
-                <span>Automated MCQ & Subjective test evaluation</span>
+                <span>Smartphone OMR scanning and review</span>
               </div>
               <div className="auth-hero-feat-item">
                 <span className="auth-hero-feat-bullet">✓</span>
-                <span>WhatsApp & SMS fee reminder dispatches</span>
+                <span>Individual reports for students and parents</span>
               </div>
             </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, opacity: 0.9, fontSize: 13 }}>
             <ShieldIcon size={16} color="#a5b4fc" />
-            <span>Trusted by 500+ coaching institutes & schools across India</span>
+            <span>Role-based access for your institute</span>
           </div>
         </div>
 
@@ -125,7 +122,7 @@ export function Login() {
             </div>
             <div className="logo-text">Apni Vidya</div>
           </Link>
-          <div className="mobile-auth-tagline">Coaching Institute ERP</div>
+          <div className="mobile-auth-tagline">Examinations and analytics</div>
 
           {/* Form Card */}
           <div className="auth-card-container">
@@ -136,14 +133,17 @@ export function Login() {
 
               <div className="auth-card-header">
                 <h2 className="h2">Welcome back</h2>
-                <p className="muted">Sign in with your registered email or phone</p>
+                <p className="muted">Use your account or institute ID</p>
               </div>
 
               <form onSubmit={handleLogin} className="auth-form">
                 {error && <div className="auth-error">{error}</div>}
 
                 <div className="field">
-                  <label htmlFor="login-identifier">Email or Phone</label>
+                  <select aria-label="Sign-in method" className="sel" style={{width:'100%',marginBottom:12}} value={method} onChange={e=>{methodSet(e.target.value);setIdentifier('');setPassword('');say('');setError('')}}>
+<option value="account">Email or phone</option><option value="password">Institute ID and password</option><option value="otp">Institute ID and email OTP</option></select>
+{method!=='account'&&<label>Institute code<input className="inp" required value={institute_code} onChange={e=>codeSet(e.target.value.trim().toUpperCase())}/></label>}
+<label htmlFor="login-identifier">{method==='account'?'Email or phone':'Six-digit user ID'}</label>
                   <div className="auth-input-wrapper">
                     <div className="auth-input-icon">
                       <UsersIcon size={18} color="#64748b" />
@@ -154,14 +154,15 @@ export function Login() {
                       type="text"
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
-                      placeholder="e.g. teacher@institute.com or 9876543210"
+                      placeholder={method==='account'?'Email or phone':'000125'} inputMode={method==='account'?'text':'numeric'} pattern={method==='account'?undefined:'[0-9]{6}'}
                       autoComplete="username"
                     />
                   </div>
                 </div>
 
                 <div className="field">
-                  <label htmlFor="login-password">Password</label>
+                  {method==='otp'&&<><button className="btn bs" type="button" onClick={requestCode}>Send code</button><p>{notice}</p></>}
+<label htmlFor="login-password">{method==='otp'?'Email code':'Password'}</label>
                   <div className="auth-input-wrapper">
                     <div className="auth-input-icon">
                       <ShieldIcon size={18} color="#64748b" />

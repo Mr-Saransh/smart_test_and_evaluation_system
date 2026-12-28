@@ -17,7 +17,7 @@ function getTransporter() {
   const pass = process.env.SMTP_PASS || process.env.SMTP_APP_PASSWORD;
 
   if (!user || !pass) {
-    console.warn('[email] SMTP_EMAIL/SMTP_USER or SMTP_APP_PASSWORD/SMTP_PASS not set — emails will be logged to console only.');
+    console.warn('[email] SMTP_EMAIL/SMTP_USER or SMTP_APP_PASSWORD/SMTP_PASS not set — email disabled.');
     return null;
   }
 
@@ -42,7 +42,8 @@ function getTransporter() {
 async function sendCredentialsEmail({ to, password, instituteName, loginUrl }) {
   const transporter = getTransporter();
 
-  const subject = `Your ${instituteName || 'Apni Vidya'} Student Account Credentials`;
+  instituteName=String(instituteName||'Apni Vidya').replace(/[<>&]/g,'')
+  const subject = 'Your Apni Vidya account credentials';
 
   const html = `
 <!DOCTYPE html>
@@ -58,9 +59,9 @@ async function sendCredentialsEmail({ to, password, instituteName, loginUrl }) {
 
     <!-- Body -->
     <div style="padding:32px 28px;">
-      <h2 style="margin:0 0 8px;font-size:20px;color:#1e293b;">Welcome, Student!</h2>
+      <h2 style="margin:0 0 8px;font-size:20px;color:#1e293b;">Welcome!</h2>
       <p style="color:#64748b;font-size:14px;line-height:1.6;margin:0 0 24px;">
-        Your institute has created a student account for you. Use the credentials below to log in and complete your profile setup.
+        Your institute has created an account for you. Use the credentials below to log in and complete your profile setup.
       </p>
 
       <!-- Credential Box -->
@@ -103,8 +104,7 @@ async function sendCredentialsEmail({ to, password, instituteName, loginUrl }) {
 </html>`;
 
   if (!transporter) {
-    console.log(`[email-mock] Would send credentials to ${to} | Password: ${password}`);
-    return { accepted: [to], mock: true, success: true };
+    return {success:false,error:'SMTP delivery unavailable'};
   }
 
   try {
@@ -273,7 +273,7 @@ async function sendInstituteSubscriptionReceipt({ to, instituteName, amount, tra
     <!-- Footer -->
     <div style="padding:20px 28px;background:#f8fafc;border-top:1px solid #e2e8f0;text-align:center;">
       <p style="margin:0;color:#94a3b8;font-size:12px;">
-        Apni Vidya LMS • Automated Billing System
+        Apni Vidya • Automated Billing System
       </p>
     </div>
   </div>
@@ -298,5 +298,4 @@ async function sendInstituteSubscriptionReceipt({ to, instituteName, amount, tra
   }
 }
 
-module.exports = { sendCredentialsEmail, sendBatchSubscriptionReceipt, sendInstituteSubscriptionReceipt };
-
+module.exports = { getTransporter, sendCredentialsEmail, sendBatchSubscriptionReceipt, sendInstituteSubscriptionReceipt };

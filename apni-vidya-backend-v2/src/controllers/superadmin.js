@@ -4,8 +4,8 @@ const db = require('../config/db');
 async function listInstitutes(req, res, next) {
   try {
     const result = await db.query(`
-      SELECT 
-        i.id, i.name, i.address, i.city, i.state, i.is_active, i.created_at,
+      SELECT
+        i.id, i.institute_code, i.name, i.address, i.city, i.state, i.is_active, i.created_at,
         i.trial_ends_at, i.subscription_status, i.subscription_valid_until, i.plan_price_per_student,
         u.full_name as admin_name, u.phone as admin_phone, u.email as admin_email,
         (SELECT COUNT(*) FROM students s WHERE s.institute_id = i.id) as student_count,
@@ -15,14 +15,14 @@ async function listInstitutes(req, res, next) {
       JOIN users u ON i.admin_id = u.id
       ORDER BY i.created_at DESC
     `);
-    
+
     const institutes = result.rows.map(inst => {
       const studentCount = parseInt(inst.student_count || 0, 10);
       const rate = inst.plan_price_per_student || 80;
       const now = new Date();
       const trialEndsAt = inst.trial_ends_at ? new Date(inst.trial_ends_at) : null;
       const subValidUntil = inst.subscription_valid_until ? new Date(inst.subscription_valid_until) : null;
-      
+
       const isSubActive = inst.subscription_status === 'active' && subValidUntil && subValidUntil > now;
       const isTrialActive = !isSubActive && trialEndsAt && trialEndsAt > now;
       const computedStatus = isSubActive ? 'active' : (isTrialActive ? 'trial' : 'expired');
@@ -68,7 +68,7 @@ async function updateInstituteSubscription(req, res, next) {
     const { subscription_status, trial_ends_at, subscription_valid_until, plan_price_per_student } = req.body;
 
     const result = await db.query(
-      `UPDATE institutes 
+      `UPDATE institutes
        SET subscription_status = COALESCE($1, subscription_status),
            trial_ends_at = COALESCE($2, trial_ends_at),
            subscription_valid_until = COALESCE($3, subscription_valid_until),
@@ -94,8 +94,8 @@ async function listUsers(req, res, next) {
   try {
     const { role, search } = req.query;
     let query = `
-      SELECT 
-        u.id, u.full_name, u.phone, u.email, u.role, u.is_active, u.created_at,
+      SELECT
+        u.id, u.public_id, u.full_name, u.phone, u.email, u.role, u.is_active, u.created_at,
         s.roll_number,
         b.name AS batch_name,
         parent_u.full_name AS parent_name,
@@ -130,8 +130,8 @@ async function listUsers(req, res, next) {
     if (search && search.trim()) {
       params.push(`%${search.trim()}%`);
       query += ` AND (
-        u.full_name ILIKE $${params.length} 
-        OR u.phone ILIKE $${params.length} 
+        u.full_name ILIKE $${params.length}
+        OR u.phone ILIKE $${params.length}
         OR u.email ILIKE $${params.length}
         OR s.roll_number ILIKE $${params.length}
         OR inst_admin.name ILIKE $${params.length}
@@ -140,8 +140,8 @@ async function listUsers(req, res, next) {
       )`;
     }
     query += `
-      GROUP BY 
-        u.id, u.full_name, u.phone, u.email, u.role, u.is_active, u.created_at,
+      GROUP BY
+        u.id, u.public_id, u.full_name, u.phone, u.email, u.role, u.is_active, u.created_at,
         s.roll_number, b.name, parent_u.full_name, parent_u.phone,
         t.subject,
         inst_admin.name, inst_student.name, inst_teacher.name, inst_parent.name,
@@ -185,7 +185,7 @@ async function dashboardMetrics(req, res, next) {
       db.query("SELECT COUNT(*) FROM tests WHERE status = 'active'"),
       db.query("SELECT COALESCE(SUM(amount), 0) as total FROM institute_subscriptions WHERE status = 'paid'")
     ]);
-    
+
     res.json({
       institutes: parseInt(institutes.rows[0].count, 10),
       students: parseInt(students.rows[0].count, 10),
@@ -200,11 +200,11 @@ async function dashboardMetrics(req, res, next) {
   }
 }
 
-module.exports = { 
-  listInstitutes, 
-  toggleInstitute, 
-  updateInstituteSubscription, 
-  listUsers, 
+module.exports = {
+  listInstitutes,
+  toggleInstitute,
+  updateInstituteSubscription,
+  listUsers,
   toggleUserStatus,
-  dashboardMetrics 
+  dashboardMetrics
 };

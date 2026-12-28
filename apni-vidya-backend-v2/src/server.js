@@ -18,19 +18,12 @@ const authRoutes = require('./routes/auth');
 const instituteRoutes = require('./routes/institute');
 const enrollmentRoutes = require('./routes/enrollment');
 const batchRoutes = require('./routes/batch');
-const courseRoutes = require('./routes/course');
-const feeRoutes = require('./routes/fee');
-const attendanceRoutes = require('./routes/attendance');
 const questionRoutes = require('./routes/question');
 const testRoutes = require('./routes/test');
-const plannerRoutes = require('./routes/planner');
-const timetableRoutes = require('./routes/timetable');
 const notificationRoutes = require('./routes/notification');
-const paymentRoutes = require('./routes/payment');
 const announcementRoutes = require('./routes/announcement');
 const dashboardRoutes = require('./routes/dashboard');
 const publicRoutes = require('./routes/public');
-const materialRoutes = require('./routes/material');
 const parentReportRoutes = require('./routes/parentReport');
 const studentRoutes = require('./routes/student');
 
@@ -41,11 +34,12 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Security response headers (CSP, HSTS, X-Frame-Options, etc.).
-app.use(helmet());
+app.use(helmet({contentSecurityPolicy:{directives:{
+  "script-src":["'self'","'wasm-unsafe-eval'","https://checkout.razorpay.com"],
+  "worker-src":["'self'","blob:"],"img-src":["'self'","data:","blob:"]
+}}}));
 app.use(cors(corsOptions));
-// Capture the raw body so the Razorpay webhook can verify its HMAC signature
-// against the exact bytes received (a re-serialized JSON body would not match).
-app.use(express.json({ limit: '10mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
+app.use(express.json({ limit: '10mb' }));
 
 // Request logging — concise in dev, Apache-combined in production. Health
 // checks are skipped to keep logs signal-rich.
@@ -67,19 +61,12 @@ app.use('/api/institutes', instituteRoutes);
 app.use('/api/teachers', require('./routes/teacher'));
 app.use('/api/enrollment', enrollmentRoutes);
 app.use('/api/batches', batchRoutes);
-app.use('/api/courses', courseRoutes);
-app.use('/api/fees', feeRoutes);
-app.use('/api/attendance', attendanceRoutes);
 app.use('/api/questions', questionRoutes);
 app.use('/api/tests', testRoutes);
-app.use('/api/planner', plannerRoutes);
-app.use('/api/timetable', timetableRoutes);
 app.use('/api/notifications', notificationRoutes);
-app.use('/api/payments', paymentRoutes);
 app.use('/api/announcements', announcementRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/public', publicRoutes);
-app.use('/api/materials', materialRoutes);
 app.use('/api/parent-reports', parentReportRoutes);
 app.use('/api/students', studentRoutes);
 app.use('/api/superadmin', require('./routes/superadmin'));
@@ -95,7 +82,7 @@ app.use('/api', (req, res) => {
 });
 
 // Serve frontend static files
-app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+app.use(/^\/(?:(?:super-?admin|admin|teacher|student|parent)\/)?(?:uploads|courses|payments|fees|attendance|live-classes|timetable|planner|materials)(?:\/|$)/i, (_req, res) => res.sendStatus(404));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));

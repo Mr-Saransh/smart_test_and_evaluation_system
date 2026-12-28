@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
 /* ═══════════════════════════════════════════════
-   APNI VIDYA — DESIGN TOKENS (Navy / Blue Premium ERP)
+   APNI VIDYA — DESIGN TOKENS (Examination platform)
    ═══════════════════════════════════════════════ */
 :root {
   /* Brand — Navy + Blue */
@@ -535,7 +535,7 @@ input, select, textarea { font-family: inherit; }
   background: var(--bg-surface);
   border-top: 1px solid var(--border-light);
   box-shadow: 0 -4px 20px rgba(0,0,0,0.05);
-  display: flex; align-items: center; justify-content: space-around; 
+  display: flex; align-items: center; justify-content: space-around;
   padding: 0 4px; padding-bottom: env(safe-area-inset-bottom, 0px);
   z-index: 300;
 }
@@ -763,4 +763,3 @@ input, select, textarea { font-family: inherit; }
 .animate-stagger > *:nth-child(3) { animation-delay: 120ms; }
 .animate-stagger > *:nth-child(4) { animation-delay: 160ms; }
 .animate-stagger > *:nth-child(5) { animation-delay: 200ms; }
-

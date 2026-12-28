@@ -1,41 +1,8 @@
-const { computeFeeStatus } = require('../src/utils/fee');
-const { validTimes, overlaps } = require('../src/utils/timetable');
 const { normalizePhone } = require('../src/services/smsProviders');
 const { ipKey, userOrIpKey } = require('../src/middleware/rateLimit');
 const { signupSchema, loginSchema } = require('../src/schemas/auth');
 const { verifyPaymentSignature, verifyWebhookSignature } = require('../src/utils/payments');
 const crypto = require('crypto');
-
-describe('fee status math', () => {
-  test('full payment marks paid', () => {
-    expect(computeFeeStatus(15000, 15000)).toBe('paid');
-    expect(computeFeeStatus(15000, 16000)).toBe('paid'); // overpay still paid
-  });
-  test('partial payment marks partial', () => {
-    expect(computeFeeStatus(15000, 5000)).toBe('partial');
-  });
-  test('no payment is pending', () => {
-    expect(computeFeeStatus(15000, 0)).toBe('pending');
-  });
-});
-
-describe('timetable time helpers', () => {
-  test('valid HH:MM with start before end', () => {
-    expect(validTimes('09:00', '10:30')).toBe(true);
-    expect(validTimes('09:00:00', '10:30:00')).toBe(true);
-  });
-  test('rejects start >= end and malformed times', () => {
-    expect(validTimes('10:30', '09:00')).toBe(false);
-    expect(validTimes('09:00', '09:00')).toBe(false);
-    expect(validTimes('25:00', '26:00')).toBe(false);
-    expect(validTimes('9:00', '10:00')).toBe(false);
-  });
-  test('overlap detection', () => {
-    expect(overlaps('09:00', '10:30', '10:00', '11:00')).toBe(true);  // partial
-    expect(overlaps('09:00', '10:00', '10:00', '11:00')).toBe(false); // touching edge
-    expect(overlaps('09:00', '12:00', '10:00', '11:00')).toBe(true);  // contained
-  });
-});
 
 describe('phone normalization (Indian numbers)', () => {
   test('prepends country code to 10-digit numbers', () => {
@@ -97,30 +64,22 @@ const { parentReportBody, studentReportBody, nextRunAfter } = require('../src/ut
 describe('parent report composer', () => {
   const baseReport = {
     student: { name: 'Aarav Singh' },
-    attendance: { attendance_pct: 87.3 },
     performance: {
       tests_taken: 4,
       average_pct: 72.5,
       recent_tests: [{ title: 'Algebra W3', percentage: 80, rank: 3 }],
     },
     swot: { weaknesses: [{ topic: 'Quadratics' }] },
-    fees: [{ amount_due: 5000, amount_paid: 2000, status: 'partial' }],
   };
 
-  test('parentReportBody includes name, attendance, average, recent, focus, fees', () => {
+  test('parentReportBody includes name, average, recent and focus', () => {
     const msg = parentReportBody('AV Coaching', baseReport);
     expect(msg).toContain('Aarav Singh');
-    expect(msg).toContain('87%');
     expect(msg).toContain('73%');           // 72.5 rounds to 73
     expect(msg).toContain('Algebra W3');
     expect(msg).toContain('Quadratics');
-    expect(msg).toContain('Rs.3000');       // 5000 - 2000 outstanding
   });
 
-  test('parentReportBody omits fee line when nothing outstanding', () => {
-    const msg = parentReportBody('AV', { ...baseReport, fees: [{ amount_due: 1000, amount_paid: 1000, status: 'paid' }] });
-    expect(msg).not.toMatch(/Fees due/);
-  });
 
   test('studentReportBody addresses the student directly', () => {
     const msg = studentReportBody('AV', baseReport);
@@ -129,10 +88,10 @@ describe('parent report composer', () => {
   });
 
   test('handles a brand-new student with no data', () => {
-    const empty = { student: {}, attendance: {}, performance: { tests_taken: 0, recent_tests: [] }, swot: {}, fees: [] };
+    const empty = { student: {}, performance: { tests_taken: 0, recent_tests: [] }, swot: {} };
     const msg = parentReportBody('AV', empty);
     expect(msg).toContain('your child');
-    expect(msg).toContain('—');             // attendance falls back to em-dash
+    expect(msg).toContain('—');
   });
 });
 
@@ -183,4 +142,3 @@ describe('institute 7-day trial & ₹80/student subscription math', () => {
     expect(validUntil > now).toBe(true);
   });
 });
-

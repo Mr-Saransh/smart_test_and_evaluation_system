@@ -1,3 +1,4 @@
+import AccountImport from '../../components/common/AccountImport'
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { GET, PUT, DEL, toast, POST } from '../../utils/api';
@@ -149,6 +150,7 @@ export function Students() {
   const handleFileUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    if(file.size>2000000)return toast('Choose a file under 2 MB');
     setAdmFile(file);
 
     const reader = new FileReader();
@@ -236,7 +238,7 @@ export function Students() {
   };
 
   const remove = async (id) => {
-    if (!window.confirm('Delete this student? This will remove all their records (attendance, tests, fees).')) return;
+    if (!window.confirm('Delete this student? This will remove all their records including exam results.')) return;
     await DEL(`/students/${id}`, 'Student deleted'); load();
   };
 
@@ -261,6 +263,7 @@ export function Students() {
         </div>
       </div>
 
+      {!isTeacher&&<AccountImport done={load}/>}
       {/* Tabs */}
       <div className="fx" style={{ gap: 4, marginBottom: 20, background: 'var(--bg-tertiary)', padding: 4, borderRadius: 12, width: 'fit-content' }}>
         {[
@@ -332,12 +335,12 @@ export function Students() {
               <div style={{ padding: 20 }}><SkeletonTable rows={8} /></div>
             ) : filtered.length === 0 ? (
               isTeacher && teacherOnlyFilter && items.filter(s => s.is_my_student).length === 0 ? (
-                <EmptyState 
-                  icon={UsersIcon} 
-                  title="No Students in Your Batches" 
-                  description="You have not been assigned to any batches with enrolled students yet. Ask your institute administrator to assign you to a batch in Timetable or Batches." 
-                  actionLabel="View All Institute Students" 
-                  onAction={() => setTeacherOnlyFilter(false)} 
+                <EmptyState
+                  icon={UsersIcon}
+                  title="No Students in Your Batches"
+                  description="You have not been assigned to any batches with enrolled students yet. Ask your institute administrator to assign you to a batch in Batches."
+                  actionLabel="View All Institute Students"
+                  onAction={() => setTeacherOnlyFilter(false)}
                 />
               ) : (
                 <EmptyState icon={UsersIcon} title="No Students Found" description="Try adjusting your filters or admit new students." />
@@ -365,7 +368,7 @@ export function Students() {
                           </div>
                           <div>
                             <div className="fx" style={{ gap: 6, alignItems: 'center' }}>
-                              <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{s.full_name}</span>
+                              <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{s.full_name} · {s.public_id}</span>
                               {isTeacher && s.is_my_student && (
                                 <span className="badge" style={{ background: '#e0e7ff', color: '#4338ca', fontSize: 10, padding: '1px 6px' }}>My Batch</span>
                               )}

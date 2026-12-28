@@ -5,7 +5,7 @@ const { hasInstituteAccess } = require('../utils/access');
 const { sendCredentialsEmail } = require('../services/email');
 
 // Generate a random temporary password.
-function generateTempPassword(length = 8) {
+function generateTempPassword(length = 16) {
   const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
   const bytes = crypto.randomBytes(length);
   let out = '';
@@ -23,27 +23,27 @@ async function list(req, res, next) {
 
     let teacherId = null;
     if (req.user.role === 'teacher') {
-      const tRes = await db.query('SELECT id FROM teachers WHERE user_id = $1', [req.user.id]);
+      const tRes = await db.query('SELECT id FROM teachers WHERE user_id = $1 AND institute_id=$2', [req.user.id,institute_id]);
       if (tRes.rows.length > 0) teacherId = tRes.rows[0].id;
     }
 
     const { my_only } = req.query;
     let filterMyOnlySql = '';
-    if (my_only === 'true' && teacherId) {
+    if (req.user.role==='teacher') {
       filterMyOnlySql = `AND (b.teacher_id = $2 OR EXISTS (
-        SELECT 1 FROM timetable_slots ts WHERE ts.batch_id = s.batch_id AND ts.teacher_id = $2
+        SELECT 1 FROM batch_faculty ts WHERE ts.batch_id = s.batch_id AND ts.teacher_id = $2
       ))`;
     }
 
     const result = await db.query(
       `SELECT s.id, s.batch_id, s.roll_number, s.address, s.date_of_birth, s.created_at,
-              u.id AS user_id, u.full_name, u.phone, u.email, u.is_active,
+              u.id AS user_id, u.public_id, u.full_name, u.phone, u.email, u.is_active,
               u.profile_completed,
               b.name AS batch_name,
               p.full_name AS parent_name, p.phone AS parent_phone,
               CASE WHEN $2::uuid IS NOT NULL AND (
                 b.teacher_id = $2 OR EXISTS (
-                  SELECT 1 FROM timetable_slots ts WHERE ts.batch_id = s.batch_id AND ts.teacher_id = $2
+                  SELECT 1 FROM batch_faculty ts WHERE ts.batch_id = s.batch_id AND ts.teacher_id = $2
                 )
               ) THEN true ELSE false END AS is_my_student
        FROM students s
@@ -76,6 +76,10 @@ async function create(req, res, next) {
       return res.status(403).json({ error: 'Not authorized for this institute' });
     }
 
+    if(batch_id && !(await client.query('SELECT id FROM batches WHERE id=$1 AND institute_id=$2',[batch_id,institute_id])).rowCount){
+      await client.query('ROLLBACK')
+      return res.status(403).json({error:'Invalid batch'})
+    }
     const tempPassword = password || generateTempPassword();
     const salt = await bcrypt.genSalt(10);
     const password_hash = await bcrypt.hash(tempPassword, salt);
@@ -84,7 +88,7 @@ async function create(req, res, next) {
     const studentUser = await client.query(
       `INSERT INTO users (phone, email, password_hash, role, full_name, must_reset_password)
        VALUES ($1, $2, $3, 'student', $4, true)
-       ON CONFLICT (phone) DO UPDATE SET full_name = EXCLUDED.full_name
+
        RETURNING id, phone, email, role, full_name`,
       [phone, email || null, password_hash, full_name]
     );
@@ -98,7 +102,7 @@ async function create(req, res, next) {
       const parentUser = await client.query(
         `INSERT INTO users (phone, password_hash, role, full_name, must_reset_password)
          VALUES ($1, $2, 'parent', $3, true)
-         ON CONFLICT (phone) DO UPDATE SET full_name = EXCLUDED.full_name
+
          RETURNING id`,
         [parent_phone, parentHash, parent_name || `Parent of ${full_name}`]
       );
@@ -152,10 +156,10 @@ async function bulkAdmit(req, res, next) {
       return res.status(400).json({ error: 'institute_id, batch_id, and a non-empty emails array are required' });
     }
     if (!(await hasInstituteAccess(req.user, institute_id, client))) {
-      client.release();
       return res.status(403).json({ error: 'Not authorized for this institute' });
     }
 
+    if(emails.length>500||!(await client.query('SELECT id FROM batches WHERE id=$1 AND institute_id=$2',[batch_id,institute_id])).rowCount)return res.status(400).json({error:'Choose a valid batch and up to 500 addresses'})
     // Get institute name for the email
     const instResult = await client.query('SELECT name FROM institutes WHERE id = $1', [institute_id]);
     const instituteName = instResult.rows[0]?.name || 'Apni Vidya';
@@ -200,13 +204,8 @@ async function bulkAdmit(req, res, next) {
             continue;
           }
 
-          // User exists but not enrolled here — create student record in this institute
-          await client.query(
-            `INSERT INTO students (user_id, institute_id, batch_id) VALUES ($1, $2, $3)`,
-            [existingUser.rows[0].id, institute_id, batch_id]
-          );
-          await client.query('COMMIT');
-          results.push({ email, status: 'skipped', reason: 'User exists, linked to this institute' });
+          await client.query('ROLLBACK')
+          results.push({email,status:'skipped',reason:'Account already exists'})
           skipped++;
           continue;
         }
@@ -223,7 +222,7 @@ async function bulkAdmit(req, res, next) {
         const userResult = await client.query(
           `INSERT INTO users (phone, email, password_hash, role, full_name, must_reset_password, profile_completed)
            VALUES ($1, $2, $3, 'student', $4, true, false)
-           RETURNING id`,
+           RETURNING id,public_id`,
           [placeholderPhone, email, passwordHash, email.split('@')[0]]
         );
 
@@ -252,7 +251,7 @@ async function bulkAdmit(req, res, next) {
         results.push({
           email,
           status: 'created',
-          userId: userResult.rows[0].id,
+          userId: userResult.rows[0].id,public_id:userResult.rows[0].public_id,
           temp_password: tempPassword,
           email_sent: emailSent,
           email_error: emailError,
@@ -266,16 +265,13 @@ async function bulkAdmit(req, res, next) {
       }
     }
 
-    client.release();
-
     res.status(201).json({
       summary: { total: emails.length, created, skipped, failed },
       results,
     });
   } catch (err) {
-    client.release();
     next(err);
-  }
+  }finally{client.release()}
 }
 
 // Student profile setup — called by students on first login after password change.
@@ -306,7 +302,7 @@ async function profileSetup(req, res, next) {
     if (existingPhoneUser.rows.length > 0) {
       client.release();
       return res.status(400).json({
-        error: `The mobile number ${cleanPhone} is already registered with another account (${existingPhoneUser.rows[0].role}: ${existingPhoneUser.rows[0].full_name}). Please enter your own unique mobile number.`
+        error: 'This phone is already registered. Please use another mobile number.'
       });
     }
 
@@ -353,8 +349,8 @@ async function profileSetup(req, res, next) {
         // If parent phone is different from student's phone, manage parent user account
         if (cleanParentPhone !== cleanPhone) {
           const existingParent = await client.query(
-            'SELECT id FROM users WHERE phone = $1',
-            [cleanParentPhone]
+            "SELECT DISTINCT u.id FROM users u JOIN students s ON s.parent_user_id=u.id WHERE u.phone=$1 AND u.role='parent' AND s.institute_id=$2",
+            [cleanParentPhone,studentRow.rows[0].institute_id]
           );
 
           let parentUserId;
@@ -408,7 +404,7 @@ async function profileStatus(req, res, next) {
 
     const result = await db.query(
       `SELECT s.id, s.batch_id,
-              u.id AS user_id, u.email, u.full_name, u.phone, u.profile_completed,
+              u.id AS user_id, u.public_id, u.email, u.full_name, u.phone, u.profile_completed,
               b.name AS batch_name
        FROM students s
        JOIN users u ON s.user_id = u.id
@@ -440,7 +436,7 @@ async function profileStatus(req, res, next) {
       }
       batches[batchId].students.push({
         id: row.id,
-        user_id: row.user_id,
+        user_id: row.user_id, public_id:row.public_id,
         email: row.email,
         full_name: row.full_name,
         phone: row.phone,
@@ -470,6 +466,7 @@ async function update(req, res, next) {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
+    if(batch_id&&!(await client.query('SELECT id FROM batches WHERE id=$1 AND institute_id=$2',[batch_id,studentRow.rows[0].institute_id])).rowCount)return res.status(403).json({error:'Invalid batch'})
     await client.query('BEGIN');
     const userId = studentRow.rows[0].user_id;
 
@@ -505,7 +502,7 @@ async function update(req, res, next) {
       const parentUser = await client.query(
         `INSERT INTO users (phone, password_hash, role, full_name, must_reset_password)
          VALUES ($1, $2, 'parent', $3, true)
-         ON CONFLICT (phone) DO UPDATE SET full_name = EXCLUDED.full_name
+
          RETURNING id`,
         [parent_phone, parentHash, parent_name || 'Parent']
       );
@@ -599,7 +596,7 @@ async function resetPassword(req, res, next) {
     const passwordHash = await bcrypt.hash(tempPassword, salt);
 
     await db.query(
-      `UPDATE users 
+      `UPDATE users
        SET password_hash = $1, must_reset_password = true, updated_at = now()
        WHERE id = $2`,
       [passwordHash, student.user_id]

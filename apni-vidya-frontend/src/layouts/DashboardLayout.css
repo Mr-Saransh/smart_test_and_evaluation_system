@@ -1,13 +1,182 @@
-/* ═══════════════════════════════════════════════
-   DashboardLayout — Router-based layout overrides
-   All base styles live in index.css. This file only
-   adds layout-specific rules that don't belong globally.
-   ═══════════════════════════════════════════════ */
+.main-content-area,
+.page-content,
+.page-content > * {
+  min-width: 0;
+}
+.page-content {
+  overflow-wrap: anywhere;
+}
+.page-content :is(.g2, .g3, .g4, .fx, .fxb) > * {
+  min-width: 0;
+}
+.page-header,
+.page-header-row,
+.exam-home header,
+.exam-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.exam-home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.exam-home h2 {
+  font-size: 1.12rem;
+  font-weight: 750;
+  margin: 0;
+}
+.exam-home small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+.exam-home a {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.exam-home .bp {
+  color: #fff;
+}
+.exam-home .card {
+  min-width: 0;
+  padding: 22px;
+}
+.exam-home .card p {
+  margin: 14px 0 2px;
+  font-size: 0.9rem;
+}
+.exam-metrics,
+.exam-columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.exam-columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.exam-metrics > * {
+  display: grid;
+  align-content: space-between;
+  gap: 8px;
+  border: 1px solid var(--border-light);
+  border-radius: 16px;
+  padding: 18px;
+  background: var(--bg-surface);
+}
+.exam-metrics strong {
+  color: var(--text-primary);
+  font-size: 1.8rem;
+  letter-spacing: -0.04em;
+}
+.exam-home .exam-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0;
+  font-size: 0.92rem;
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-light);
+}
+.exam-row:last-child {
+  border-bottom: none;
+}
+.exam-row > :last-child {
+  text-align: right;
+}
+.exam-row b {
+  color: var(--color-primary);
+  font-size: 0.85rem;
+}
+.exam-row small {
+  font-weight: 400;
+  margin-top: 3px;
+}
+a.exam-row:hover strong,
+.exam-metrics a:hover small {
+  text-decoration: underline;
+}
+.sidebar-logo,
+.sidebar-logo > div,
+.topbar-mobile .fx {
+  min-width: 0;
+}
+.sidebar-logo-text,
+.topbar-mobile span,
+.topnav span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 28ch;
+}
+.topbar-mobile .fx:last-child,
+.sidebar-logo-icon,
+.topbar-mobile button {
+  flex-shrink: 0;
+}
+.topnav .fx {
+  min-width: 0;
+}
+@media (max-width: 1050px) {
+  .exam-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .exam-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 768px) {
+  .topbar-mobile > .fx:first-child > .fx {
+    flex-shrink: 1;
+  }
+  .mobile-bottom-nav .bottom-nav-item {
+    padding-inline: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+  .mobile-bottom-nav .nav-label {
+    font-size: clamp(9px, 2.5vw, 11px);
+  }
+  .sidebar.mobile-open {
+    z-index: 310;
+  }
+  .exam-home {
+    gap: 12px;
+  }
+  .exam-home .card,
+  .exam-metrics > * {
+    padding: 15px;
+  }
+  .exam-metrics {
+    gap: 8px;
+  }
+  .exam-actions {
+    justify-content: start;
+  }
+  .exam-actions .btn {
+    font-size: 0.8rem;
+    padding-inline: 10px;
+  }
+}
 
-/* The layout file previously duplicated sidebar, nav, and
-   footer styles from index.css. Those duplicates have been
-   removed. Only layout-specific rules remain below. */
-
-/* DashboardLayout uses .app-layout, .sidebar, .main-content-area,
-   .topnav, .topbar-mobile, .mobile-bottom-nav, .page-content —
-   all defined in index.css */
+@media(max-width:1250px){
+  .page-content table.institute-list,.institute-list tbody { display:block;min-width:0;width:100% }
+  .institute-list thead {display:none}
+  .institute-list tr {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:15px;padding:18px;border-bottom:1px solid var(--border-light)}
+  .institute-list tr td {border:none;padding:0;white-space:normal;min-width:0}
+  .institute-list tr td:last-child {grid-column:1/-1}
+  .institute-list tr td .fx {flex-wrap:wrap}
+  .institute-list td:before {display:block;color:var(--text-secondary);font-size:.76rem;margin-bottom:4px;font-weight:600}
+  .institute-list td:nth-child(1):before {content:"Institute"}
+  .institute-list td:nth-child(2):before {content:"Admin contact"}
+  .institute-list td:nth-child(3):before {content:"Students and batches"}
+  .institute-list td:nth-child(4):before {content:"Subscription"}
+  .institute-list td:nth-child(5):before {content:"Monthly revenue"}
+  .institute-list td:nth-child(6):before {content:"Account"}
+}

@@ -17,7 +17,7 @@ function normalizePhone(raw) {
 const consoleProvider = {
   name: 'console',
   async send({ to, body, channel }) {
-    console.log(`[notify:console] ${channel} -> ${to} :: ${body}`);
+    console.log('[notify:console] Delivery disabled');
     return { providerMessageId: `console-${Date.now()}` };
   },
 };

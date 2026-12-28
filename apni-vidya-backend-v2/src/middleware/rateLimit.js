@@ -48,7 +48,7 @@ const authLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: true,
-  keyGenerator: (req) => `auth:${ipKey(req)}:${(req.body && (req.body.phone || req.body.email || req.body.identifier)) || ''}`,
+  keyGenerator: (req) => `auth:${ipKey(req)}:${(req.body && (req.body.public_id || req.body.phone || req.body.email || req.body.identifier)) || ''}`,
   message: { error: 'Too many login attempts, try again later' },
 });
 

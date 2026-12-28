@@ -79,7 +79,7 @@ export function Signup() {
           <div className="auth-hero">
             <h2>Start managing your institute in minutes.</h2>
             <p>
-              Create your account, add your courses & batches, and enroll students
+              Create your account, set up your batches, and enroll students
               effortlessly with our instant QR-code onboarding system.
             </p>
 

@@ -112,7 +112,7 @@ async function getMyInstitute(req, res, next) {
       result = await db.query(
         `SELECT i.* FROM institutes i 
          JOIN students s ON i.id = s.institute_id 
-         WHERE s.parent_user_id = $1 AND i.is_active = true LIMIT 1`,
+         WHERE s.parent_user_id = $1 AND i.is_active = true`,
         [req.user.id]
       );
     } else {
@@ -122,7 +122,8 @@ async function getMyInstitute(req, res, next) {
     if (!result || result.rows.length === 0) {
       return res.status(404).json({ error: 'No institute found' });
     }
-    const inst = result.rows[0];
+    const inst = req.user.institute_code ? result.rows.find(i=>i.institute_code===req.user.institute_code) : result.rows[0];
+    if(!inst)return res.status(403).json({error:'Institute access expired'});
 
     // Lazy generate QR code if missing in database
     if (!inst.qr_code_data && inst.enrollment_slug) {

@@ -5,7 +5,7 @@ import { BuildingIcon, UsersIcon, TrendingUpIcon, CurrencyIcon, UserCheckIcon, T
 import { EmptyState } from '../../components/common/EmptyState';
 import { Modal } from '../../components/common/Modal';
 import { SkeletonCard, SkeletonTable } from '../../components/common/Skeleton';
-import { formatDate, formatCurrency, getScoreColor, getAttendanceColor } from '../../utils/helpers';
+import { formatDate, formatCurrency, getScoreColor } from '../../utils/helpers';
 import { LeaderboardView } from '../../components/common/LeaderboardView';
 
 export function Batches() {
@@ -14,10 +14,10 @@ export function Batches() {
   const [loading, setLoading] = useState(true);
   const [qrLoading, setQrLoading] = useState(false);
   const [tab, setTab] = useState('active'); // active | archived
-  
+
   const [show, setShow] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ name: '', description: '', start_date: '', end_date: '', meet_link: '', capacity: '', teacher_id: '' });
+  const [form, setForm] = useState({ name: '', description: '', start_date: '', end_date: '', capacity: '', teacher_id: '' });
   const [teachers, setTeachers] = useState([]);
   const [saving, setSaving] = useState(false);
 
@@ -38,9 +38,8 @@ export function Batches() {
 
   // Leaderboard Modal state
   const [showLeaderboard, setShowLeaderboard] = useState(false);
-  const [leaderboardData, setLeaderboardData] = useState({ top_scorers: [], top_attendance: [] });
+  const [leaderboardData, setLeaderboardData] = useState({ top_scorers: [] });
   const [loadingLeaderboard, setLoadingLeaderboard] = useState(false);
-  const [leaderboardTab, setLeaderboardTab] = useState('scores');
 
   const load = () => {
     if (!institute) return;
@@ -73,8 +72,8 @@ export function Batches() {
   };
 
   const setF = (k) => (e) => setForm(prev => ({ ...prev, [k]: e.target.value }));
-  const openCreate = () => { setEditing(null); setForm({ name: '', description: '', start_date: '', end_date: '', meet_link: '', capacity: 100, teacher_id: '' }); setShow(true); };
-  const openEdit = (b, e) => { e.stopPropagation(); setEditing(b); setForm({ name: b.name, description: b.description || '', start_date: b.start_date?.split('T')[0] || '', end_date: b.end_date?.split('T')[0] || '', meet_link: b.meet_link || '', capacity: b.capacity || '', teacher_id: b.teacher_id || '' }); setShow(true); };
+  const openCreate = () => { setEditing(null); setForm({ name: '', description: '', start_date: '', end_date: '', capacity: 100, teacher_id: '' }); setShow(true); };
+  const openEdit = (b, e) => { e.stopPropagation(); setEditing(b); setForm({ name: b.name, description: b.description || '', start_date: b.start_date?.split('T')[0] || '', end_date: b.end_date?.split('T')[0] || '', capacity: b.capacity || '', teacher_id: b.teacher_id || '', additional_teachers: details?.additional_teachers || [] }); setShow(true); };
 
   const save = async () => {
     if (!form.name) { toast('Batch name is required'); return; }
@@ -83,7 +82,7 @@ export function Batches() {
       const body = { ...form, institute_id: institute.id };
       if (editing) {
         const updated = await PUT(`/batches/${editing.id}`, body, 'Batch updated');
-        setShow(false); 
+        setShow(false);
         load();
         if (updated && updated.id) {
           openDetails(updated);
@@ -119,7 +118,7 @@ export function Batches() {
   const archive = async (id, e) => {
     if (e) e.stopPropagation();
     if (!window.confirm('Archive this batch? It will be hidden from active lists but data is preserved.')) return;
-    await DEL(`/batches/${id}`, 'Batch archived'); 
+    await DEL(`/batches/${id}`, 'Batch archived');
     load();
     if (selectedBatch?.id === id) setSelectedBatch(null);
   };
@@ -199,7 +198,7 @@ export function Batches() {
 
   return (
     <div className="page-content animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      
+
       <div className="page-header page-header-row" style={{ marginBottom: 0 }}>
         <div><h1 className="h1">Batches</h1><p className="page-subtitle">Manage class groups and academic batches</p></div>
         <button className="btn bp" onClick={openCreate}>+ Add Batch</button>
@@ -208,21 +207,21 @@ export function Batches() {
       {loading ? (
         <div className="card"><SkeletonCard height={300} /></div>
       ) : items.length === 0 ? (
-        <EmptyState 
-          icon={BuildingIcon} 
-          title="No Batches Found" 
-          description="Create a batch to start organizing your students." 
-          actionLabel="+ Add Batch" 
-          onAction={openCreate} 
+        <EmptyState
+          icon={BuildingIcon}
+          title="No Batches Found"
+          description="Create a batch to start organizing your students."
+          actionLabel="+ Add Batch"
+          onAction={openCreate}
         />
       ) : (
         <>
           <div className="card" style={{ padding: '16px 20px', background: 'var(--bg-surface-elevated)' }}>
             <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 8, display: 'block' }}>Select Batch Dashboard</label>
             <div style={{ position: 'relative' }}>
-              <select 
-                className="sel" 
-                value={selectedBatch?.id || ''} 
+              <select
+                className="sel"
+                value={selectedBatch?.id || ''}
                 onChange={(e) => {
                   const b = items.find(i => i.id === e.target.value);
                   if (b) openDetails(b);
@@ -246,7 +245,7 @@ export function Batches() {
 
           {selectedBatch && (
             <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-              
+
               <div className="card" style={{ padding: '24px', background: 'var(--bg-surface)' }}>
                 <div className="fxb" style={{ flexWrap: 'wrap', gap: 16 }}>
                   <div>
@@ -296,17 +295,17 @@ export function Batches() {
               ) : !details ? (
                 <div className="muted card" style={{ textAlign: 'center', padding: 40 }}>Failed to load dashboard data</div>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 24, alignItems: 'start' }}>
-                  
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px,100%), 1fr))', gap: 24, alignItems: 'start' }}>
+
                   {/* Left Column: Subscriptions & Stats */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-                    
+
                     {details.capacity > 0 ? (
                       <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 20, background: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)', color: 'white', padding: 28, boxShadow: '0 20px 40px -10px rgba(0, 0, 0, 0.4)' }}>
                         {/* Premium Glassmorphic Overlay */}
                         <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, background: 'radial-gradient(circle at top right, rgba(99, 102, 241, 0.15), transparent 60%)', pointerEvents: 'none' }} />
                         <div style={{ position: 'absolute', top: -50, right: -50, width: 200, height: 200, background: 'linear-gradient(135deg, #6366f1, #a855f7)', borderRadius: '50%', opacity: 0.4, filter: 'blur(40px)', pointerEvents: 'none' }} />
-                        
+
                         <div style={{ position: 'relative', zIndex: 1 }}>
                           <div className="fxb" style={{ marginBottom: 28 }}>
                             <div className="fx" style={{ gap: 12 }}>
@@ -338,7 +337,7 @@ export function Batches() {
                           </div>
 
                           <div style={{ display: 'flex', gap: 12 }}>
-                            <button 
+                            <button
                               onClick={() => { setUpgradeCap(10); setShowUpgrade(true); }}
                               style={{ flex: 1, background: 'linear-gradient(to right, #4f46e5, #7c3aed)', color: 'white', border: 'none', padding: '12px 16px', borderRadius: 12, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 4px 15px rgba(99, 102, 241, 0.4)', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8 }}
                               onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
@@ -346,7 +345,7 @@ export function Batches() {
                             >
                               <span>🚀</span> Upgrade Seats
                             </button>
-                            <button 
+                            <button
                               onClick={() => setShowRenew(true)}
                               style={{ flex: 1, background: 'rgba(255, 255, 255, 0.05)', color: 'white', border: '1px solid rgba(255, 255, 255, 0.1)', padding: '12px 16px', borderRadius: 12, fontWeight: 600, cursor: 'pointer', transition: 'all 0.2s', backdropFilter: 'blur(10px)' }}
                               onMouseOver={(e) => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.1)'; e.currentTarget.style.transform = 'translateY(-2px)' }}
@@ -365,8 +364,8 @@ export function Batches() {
                             <span style={{ fontSize: 28 }}>⚡</span>
                           </div>
                           <h3 style={{ margin: '0 0 12px', fontSize: 20, fontWeight: 800 }}>Enable Premium Tier</h3>
-                          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14, marginBottom: 24, lineHeight: 1.5, maxWidth: 300, margin: '0 auto 24px' }}>Unlock capacity limits and streamline your fee collection seamlessly.</p>
-                          <button 
+                          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14, marginBottom: 24, lineHeight: 1.5, maxWidth: 300, margin: '0 auto 24px' }}>Choose how many students can join this batch.</p>
+                          <button
                             onClick={() => { setUpgradeCap(100); setShowUpgrade(true); }}
                             style={{ background: 'linear-gradient(to right, #4f46e5, #7c3aed)', color: 'white', border: 'none', padding: '14px 28px', borderRadius: 12, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 8px 20px rgba(99, 102, 241, 0.4)' }}
                             onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
@@ -377,7 +376,7 @@ export function Batches() {
                         </div>
                       </div>
                     )}
-                    
+
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
                       <div className="card" style={{ padding: '24px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
                         <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: 4, background: 'var(--color-primary)' }} />
@@ -387,47 +386,12 @@ export function Batches() {
                         <div className="sn" style={{ fontSize: 32, lineHeight: 1, marginBottom: 8, color: 'var(--text-primary)' }}>{details.student_count || 0}</div>
                         <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--text-secondary)' }}>Enrolled Students</div>
                       </div>
-                      
+
                       <div className="card" style={{ padding: '24px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
-                        <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: 4, background: getAttendanceColor(details.attendance_pct) }} />
-                        <div style={{ width: 48, height: 48, borderRadius: 16, background: 'var(--bg-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
-                          <span style={{ fontSize: 24 }}>📅</span>
-                        </div>
-                        <div className="sn" style={{ fontSize: 32, lineHeight: 1, marginBottom: 8, color: getAttendanceColor(details.attendance_pct) }}>{details.attendance_pct || 0}%</div>
-                        <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--text-secondary)' }}>Avg. Attendance</div>
+                        <div className="sn">{details.test_stats.completed_tests}</div><span>Completed exams</span>
                       </div>
                     </div>
 
-                    <div className="card" style={{ padding: 28 }}>
-                      <div className="fxb" style={{ marginBottom: 24 }}>
-                        <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 10, color: 'var(--text-primary)' }}>
-                          <div style={{ background: 'var(--color-success-bg)', padding: 8, borderRadius: 8 }}><CurrencyIcon size={18} style={{ color: 'var(--color-success)' }}/></div>
-                          Financial Health
-                        </h3>
-                      </div>
-                      
-                      <div style={{ background: 'var(--bg-surface-elevated)', borderRadius: 16, padding: 20 }}>
-                        <div className="fxb" style={{ marginBottom: 12 }}>
-                          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Fee Collection Rate</span>
-                          <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--color-success)' }}>
-                            {details.fee_stats.total_due > 0 ? Math.round((details.fee_stats.total_paid / details.fee_stats.total_due) * 100) : 0}%
-                          </span>
-                        </div>
-                        <div style={{ height: 8, background: 'var(--border-light)', borderRadius: 4, overflow: 'hidden', marginBottom: 20 }}>
-                          <div style={{ height: '100%', background: 'linear-gradient(to right, #10b981, #34d399)', width: `${details.fee_stats.total_due > 0 ? (details.fee_stats.total_paid / details.fee_stats.total_due) * 100 : 0}%`, borderRadius: 4 }} />
-                        </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                          <div style={{ background: 'var(--bg-primary)', padding: 12, borderRadius: 12 }}>
-                            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>Pending Amount</div>
-                            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--color-warning)' }}>{formatCurrency(Math.max(0, details.fee_stats.total_due - details.fee_stats.total_paid))}</div>
-                          </div>
-                          <div style={{ background: 'var(--bg-primary)', padding: 12, borderRadius: 12 }}>
-                            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>Overdue Invoices</div>
-                            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--color-error)' }}>{details.fee_stats.overdue_count || 0}</div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
                   </div>
 
                   {/* Right Column: Performers & Faculty */}
@@ -442,7 +406,7 @@ export function Batches() {
                           Full Leaderboard
                         </button>
                       </div>
-                      
+
                       {details.top_performers?.length > 0 ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                           {details.top_performers.map((p, i) => (
@@ -472,7 +436,7 @@ export function Batches() {
                           Assigned Faculty
                         </h3>
                       </div>
-                      
+
                       {details.teachers?.length > 0 || details.assigned_teacher_name ? (
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
                           {details.assigned_teacher_name && (
@@ -486,7 +450,7 @@ export function Batches() {
                               </div>
                             </div>
                           )}
-                          {(details.teachers || []).filter(t => t.full_name !== details.assigned_teacher_name).map((t, i) => (
+                          {(details.teachers || []).filter(t => t.id !== details.teacher_id).map((t, i) => (
                             <div key={i} className="fx" style={{ padding: '10px 16px', background: 'var(--bg-surface-elevated)', borderRadius: 12, border: '1px solid var(--border-light)', gap: 12 }}>
                               <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'linear-gradient(135deg, var(--color-primary), #a855f7)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 12 }}>
                                 {t.full_name.charAt(0)}
@@ -501,7 +465,7 @@ export function Batches() {
                       ) : (
                         <div style={{ padding: 32, textAlign: 'center', background: 'var(--bg-surface-elevated)', borderRadius: 12, border: '1px dashed var(--border-color)' }}>
                           <span style={{ fontSize: 24, display: 'block', marginBottom: 8 }}>👨‍🏫</span>
-                          <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 500 }}>No teachers assigned yet. Edit this batch to assign a primary teacher or add slots in Timetable.</span>
+                          <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 500 }}>No teachers assigned yet. Edit this batch to assign a primary teacher.</span>
                         </div>
                       )}
                     </div>
@@ -569,9 +533,9 @@ export function Batches() {
         footer={
           <div className="fxb w-full" style={{ gap: 10, flexWrap: 'wrap' }}>
             {editing ? (
-              <button 
-                type="button" 
-                className="btn bdanger" 
+              <button
+                type="button"
+                className="btn bdanger"
                 onClick={() => { setShow(false); openDeleteModal(editing); }}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
               >
@@ -608,20 +572,16 @@ export function Batches() {
         <div className="g2">
           <div className="field">
             <label>Batch Student Capacity</label>
-            <input 
-              className="inp" 
-              type="number" 
-              value={form.capacity} 
-              onChange={setF('capacity')} 
-              placeholder="e.g. 100 (Unlimited batches included in plan)" 
+            <input
+              className="inp"
+              type="number"
+              value={form.capacity}
+              onChange={setF('capacity')}
+              placeholder="e.g. 100 (Unlimited batches included in plan)"
             />
             <div className="field-hint" style={{ color: 'var(--text-secondary)', fontSize: 12, marginTop: 4 }}>
               Unlimited batches included in your institute plan (₹80/student billed monthly).
             </div>
-          </div>
-          <div className="field">
-            <label>Google Meet Link</label>
-            <input className="inp" value={form.meet_link} onChange={setF('meet_link')} placeholder="https://meet.google.com/..." />
           </div>
         </div>
         <div className="field">
@@ -637,6 +597,14 @@ export function Batches() {
           <div className="field-hint" style={{ color: 'var(--text-secondary)', fontSize: 12, marginTop: 4 }}>
             Assigning a teacher links this batch and its students directly to their Teacher Dashboard.
           </div>
+          {editing && teachers.length>0 && <fieldset style={{marginTop:14,border:0}}>
+            <legend>Additional teachers with exam access</legend>
+            {teachers.filter(t=>t.id!==form.teacher_id).map(t=><label key={t.id} style={{display:'block'}}>
+             <input type="checkbox" checked={form.additional_teachers?.includes(t.id)||false}
+              onChange={e=>setForm(prev=>({...prev,additional_teachers:e.target.checked?
+                [...prev.additional_teachers,t.id]:prev.additional_teachers.filter(id=>id!==t.id)}))}/> {t.full_name}
+            </label>)}
+          </fieldset>}
         </div>
       </Modal>
 
@@ -693,7 +661,7 @@ export function Batches() {
           <div className="card" style={{ background: 'var(--bg-subtle)', padding: 14, fontSize: 13, color: 'var(--text-secondary)' }}>
             <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
               <li>Enrolled students will <strong>not</strong> be deleted; they will be unassigned so you can place them into other batches.</li>
-              <li>Past tests, attendance, and fee history tied to this batch will be cleaned up.</li>
+              <li>This can permanently erase exam history. Archive the batch to keep its records.</li>
               {batchToDelete?.is_active && <li>If you want to keep the data history, consider <strong>Archiving</strong> instead of deleting.</li>}
             </ul>
           </div>
@@ -707,13 +675,9 @@ export function Batches() {
         title={details ? `Leaderboard: ${details.name}` : 'Leaderboard'}
         footer={<button className="btn bs" onClick={() => setShowLeaderboard(false)}>Close</button>}
       >
-        <div className="tabs" style={{ marginBottom: 24, marginTop: -12 }}>
-          <button className={`tab${leaderboardTab === 'scores' ? ' active' : ''}`} onClick={() => setLeaderboardTab('scores')}>Top Scorers</button>
-          <button className={`tab${leaderboardTab === 'attendance' ? ' active' : ''}`} onClick={() => setLeaderboardTab('attendance')}>Top Attendance</button>
-        </div>
-        <LeaderboardView 
-          data={leaderboardData ? (leaderboardTab === 'scores' ? leaderboardData.top_scorers?.map(s => ({...s, score_display: `${s.total_score} pts`, subtext: `${s.tests_taken} test${s.tests_taken !== 1 ? 's' : ''} taken`})) : leaderboardData.top_attendance?.map(s => ({...s, score_display: `${s.attendance_pct}%`, subtext: 'Attendance Rate'}))) : []} 
-          loading={loadingLeaderboard} 
+        <LeaderboardView
+          data={(leaderboardData?.top_scorers || []).map(s => ({...s, score_display:s.total_score+"%"}))}
+          loading={loadingLeaderboard}
         />
       </Modal>
 
@@ -736,13 +700,13 @@ export function Batches() {
            <div style={{ fontSize: 48, fontWeight: 800, color: 'var(--color-primary)', lineHeight: 1 }}>+{upgradeCap}</div>
            <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>Total New Capacity: {(details?.capacity || 0) + upgradeCap}</div>
         </div>
-        
+
         <div className="field">
-          <input 
-            className="inp" 
-            type="range" min="10" max="100" step="10" 
-            value={upgradeCap} 
-            onChange={(e) => setUpgradeCap(Number(e.target.value))} 
+          <input
+            className="inp"
+            type="range" min="10" max="100" step="10"
+            value={upgradeCap}
+            onChange={(e) => setUpgradeCap(Number(e.target.value))}
             style={{ width: '100%', accentColor: 'var(--color-primary)', height: 6, cursor: 'pointer' }}
           />
           <div className="fxb" style={{ marginTop: 12, fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600 }}>
@@ -772,27 +736,27 @@ export function Batches() {
         }
       >
         <p className="muted" style={{ marginBottom: 20 }}>Your batch subscription will be extended by 1 month.</p>
-        
+
         <div style={{ background: '#f8fafc', borderRadius: 16, border: '1px solid #e2e8f0', padding: 24 }}>
           <h4 style={{ margin: '0 0 16px', fontSize: 13, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#64748b', borderBottom: '1px solid #e2e8f0', paddingBottom: 12 }}>Invoice Summary</h4>
-          
+
           <div className="fxb" style={{ marginBottom: 12 }}>
             <span style={{ color: '#475569', fontWeight: 500 }}>Total Capacity</span>
             <strong style={{ color: '#0f172a' }}>{details?.capacity || 0} Students</strong>
           </div>
-          
+
           {(details?.deferred_capacity || 0) > 0 && (
             <div className="fxb" style={{ marginBottom: 12 }}>
               <span style={{ color: '#475569', fontWeight: 500 }}>Upgrade Credits <span style={{fontSize:11, color:'#94a3b8'}}>(Mid-month upgrades)</span></span>
               <strong style={{ color: '#10b981' }}>-{details?.deferred_capacity} Students</strong>
             </div>
           )}
-          
+
           <div className="fxb" style={{ margin: '16px 0', padding: '16px 0', borderTop: '1px dashed #cbd5e1', borderBottom: '1px dashed #cbd5e1' }}>
             <span style={{ color: '#0f172a', fontWeight: 600, fontSize: 15 }}>Billable Capacity</span>
             <strong style={{ color: '#0f172a', fontSize: 15 }}>{(details?.capacity || 0) - (details?.deferred_capacity || 0)} Students</strong>
           </div>
-          
+
           <div className="fxb" style={{ marginTop: 8 }}>
             <span style={{ color: '#475569', fontWeight: 600 }}>Amount Due <span style={{fontSize:12, fontWeight: 400}}>(@ ₹80/student)</span></span>
             <strong style={{ color: '#4f46e5', fontSize: 24, fontWeight: 800 }}>

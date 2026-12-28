@@ -4,6 +4,7 @@ async function getInstituteLeaderboard(req, res, next) {
   try {
     const { institute_id } = req.params;
 
+    if(!await require('../utils/access').hasInstituteAccess(req.user,institute_id))return res.status(403).json({error:'Institute access denied'})
     // Fetch top students based on average score (min 1 test)
     const topStudents = await db.query(
       `SELECT s.id as student_id, u.full_name, b.name as batch_name,
@@ -12,34 +13,18 @@ async function getInstituteLeaderboard(req, res, next) {
        FROM students s
        JOIN users u ON s.user_id = u.id
        JOIN batches b ON s.batch_id = b.id
-       JOIN test_submissions ts ON ts.student_id = s.id
-       WHERE s.institute_id = $1
+       JOIN test_submissions ts ON ts.student_id = s.id JOIN tests exam ON exam.id=ts.test_id AND exam.is_published AND exam.institute_id=s.institute_id AND ($2::uuid IS NULL OR exam.batch_id=b.id)
+       WHERE s.institute_id = $1 AND ($2::uuid IS NULL OR EXISTS(SELECT FROM teachers f WHERE f.institute_id=s.institute_id AND f.user_id=$2 AND
+        (b.teacher_id=f.id OR EXISTS(SELECT FROM batch_faculty l WHERE l.teacher_id=f.id AND l.batch_id=b.id))))
        GROUP BY s.id, u.full_name, b.name
        HAVING COUNT(ts.id) > 0
        ORDER BY avg_score DESC
        LIMIT 10`,
-      [institute_id]
-    );
-
-    // Fetch top attendance
-    const topAttendance = await db.query(
-      `SELECT s.id as student_id, u.full_name, b.name as batch_name,
-              ROUND(COUNT(*) FILTER (WHERE a.status IN ('present', 'late')) * 100.0 / NULLIF(COUNT(*), 0), 1) AS attendance_pct
-       FROM students s
-       JOIN users u ON s.user_id = u.id
-       JOIN batches b ON s.batch_id = b.id
-       JOIN attendance a ON a.student_id = s.id
-       WHERE s.institute_id = $1
-       GROUP BY s.id, u.full_name, b.name
-       HAVING COUNT(*) > 5
-       ORDER BY attendance_pct DESC
-       LIMIT 10`,
-      [institute_id]
+      [institute_id,req.user.role==='teacher'?req.user.id:null]
     );
 
     res.json({
-      top_scorers: topStudents.rows,
-      top_attendance: topAttendance.rows
+      top_scorers: topStudents.rows
     });
   } catch (err) {
     next(err);
@@ -91,23 +76,23 @@ async function getMyLeaderboard(req, res, next) {
 async function fetchLeaderboardData(batchId) {
   // 1. Fetch top scorers (same points-based logic as before)
   const scoreQuery = `
-    SELECT 
+    SELECT
       s.id as student_id,
       u.full_name,
       b.name as batch_name,
-      COALESCE(SUM(ts.score), 0) as total_score,
+      ROUND(AVG(100.0*ts.score/NULLIF(ts.max_marks,0)),2) as total_score,
       COUNT(DISTINCT ts.test_id) as tests_taken
     FROM students s
     JOIN users u ON u.id = s.user_id
     JOIN batches b ON s.batch_id = b.id
-    LEFT JOIN test_submissions ts ON ts.student_id = s.id
+    JOIN test_submissions ts ON ts.student_id = s.id JOIN tests exam ON exam.id=ts.test_id AND exam.batch_id=b.id AND exam.is_published
     WHERE s.batch_id = $1
     GROUP BY s.id, u.full_name, b.name
     HAVING COUNT(DISTINCT ts.test_id) > 0
     ORDER BY total_score DESC, tests_taken ASC, u.full_name ASC
   `;
   const { rows: scoreRows } = await db.query(scoreQuery, [batchId]);
-  
+
   // Assign ranks
   let currentRank = 1;
   let previousScore = null;
@@ -125,7 +110,7 @@ async function fetchLeaderboardData(batchId) {
       // Tie
       rankSkip++;
     }
-    
+
     return {
       ...row,
       rank: currentRank,
@@ -134,48 +119,8 @@ async function fetchLeaderboardData(batchId) {
     };
   });
 
-  // 2. Fetch top attendance
-  const attendanceQuery = `
-    SELECT s.id as student_id, u.full_name, b.name as batch_name,
-           ROUND(COUNT(*) FILTER (WHERE a.status IN ('present', 'late')) * 100.0 / NULLIF(COUNT(*), 0), 1) AS attendance_pct
-    FROM students s
-    JOIN users u ON s.user_id = u.id
-    JOIN batches b ON s.batch_id = b.id
-    JOIN attendance a ON a.student_id = s.id
-    WHERE s.batch_id = $1
-    GROUP BY s.id, u.full_name, b.name
-    HAVING COUNT(*) > 0
-    ORDER BY attendance_pct DESC
-  `;
-  const { rows: attendanceRows } = await db.query(attendanceQuery, [batchId]);
-  
-  // Assign ranks for attendance
-  let attRank = 1;
-  let prevAtt = null;
-  let attSkip = 0;
-
-  const topAttendance = attendanceRows.map((row) => {
-    const pct = Number(row.attendance_pct);
-    if (prevAtt === null) {
-      prevAtt = pct;
-    } else if (pct < prevAtt) {
-      attRank += 1 + attSkip;
-      attSkip = 0;
-      prevAtt = pct;
-    } else {
-      attSkip++;
-    }
-
-    return {
-      ...row,
-      rank: attRank,
-      attendance_pct: pct
-    };
-  });
-
   return {
-    top_scorers: topScorers,
-    top_attendance: topAttendance
+    top_scorers: topScorers
   };
 }
 

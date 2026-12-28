@@ -49,7 +49,7 @@ export function LeaderboardView({ data = [], loading = false }) {
         </div>
         <div className="podium-name" title={student.full_name}>{student.full_name}</div>
         <div className="podium-score">
-          {student.score_display || `${student.total_score} pts`}
+          {student.score_display || `${student.total_score}%`}
         </div>
         <div className="podium-base">
           {student.rank}
@@ -91,7 +91,7 @@ export function LeaderboardView({ data = [], loading = false }) {
                 </div>
               </div>
               <div className="row-score">
-                {student.score_display || `${student.total_score} pts`}
+                {student.score_display || `${student.total_score}%`}
               </div>
             </div>
           ))}

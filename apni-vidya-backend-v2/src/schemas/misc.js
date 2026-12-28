@@ -11,9 +11,4 @@ const enrollmentSchema = z.object({
   batch_id: z.string().uuid('Invalid batch').optional().or(z.literal('')).or(z.null()),
 });
 
-// Recording a fee payment.
-const feePaymentSchema = z.object({
-  amount: z.coerce.number().positive('A positive amount is required'),
-});
-
-module.exports = { enrollmentSchema, feePaymentSchema };
+module.exports = { enrollmentSchema };

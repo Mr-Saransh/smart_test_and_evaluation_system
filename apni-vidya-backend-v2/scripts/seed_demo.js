@@ -21,9 +21,9 @@ async function seed() {
     const adminRes = await client.query(
       `INSERT INTO users (phone, email, password_hash, role, full_name, must_reset_password)
        VALUES ($1, $2, $3, 'institute_admin', $4, false)
-       ON CONFLICT (phone) DO UPDATE SET 
-         email = EXCLUDED.email, 
-         password_hash = EXCLUDED.password_hash, 
+       ON CONFLICT (phone) DO UPDATE SET
+         email = EXCLUDED.email,
+         password_hash = EXCLUDED.password_hash,
          full_name = EXCLUDED.full_name,
          must_reset_password = false
        RETURNING id`,
@@ -67,8 +67,8 @@ async function seed() {
       const tUser = await client.query(
         `INSERT INTO users (phone, email, password_hash, role, full_name, must_reset_password)
          VALUES ($1, $2, $3, 'teacher', $4, false)
-         ON CONFLICT (phone) DO UPDATE SET 
-           email = EXCLUDED.email, 
+         ON CONFLICT (phone) DO UPDATE SET
+           email = EXCLUDED.email,
            password_hash = EXCLUDED.password_hash,
            full_name = EXCLUDED.full_name,
            must_reset_password = false
@@ -96,27 +96,14 @@ async function seed() {
     );
     const b1Id = b1Res.rows[0].id;
 
-    // 5. Create Courses
-    console.log(' Creating Courses...');
-    const courses = [
-      { name: 'Class 12 Science', sub: 'Physics, Chemistry, Maths & Bio', fee: 85000, batch: b1Id }
-    ];
-    for (const c of courses) {
-      await client.query(
-        `INSERT INTO courses (institute_id, batch_id, name, description, fee_amount)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [instId, c.batch, c.name, `Complete syllabus for ${c.sub}`, c.fee]
-      );
-    }
-
     // 6. Create Parent (Rajesh Patel)
     console.log(' Creating Parent account (Rajesh Patel)...');
     const parentRes = await client.query(
       `INSERT INTO users (phone, email, password_hash, role, full_name, must_reset_password)
        VALUES ($1, $2, $3, 'parent', $4, false)
-       ON CONFLICT (phone) DO UPDATE SET 
-         email = EXCLUDED.email, 
-         password_hash = EXCLUDED.password_hash, 
+       ON CONFLICT (phone) DO UPDATE SET
+         email = EXCLUDED.email,
+         password_hash = EXCLUDED.password_hash,
          full_name = EXCLUDED.full_name,
          must_reset_password = false
        RETURNING id`,
@@ -129,9 +116,9 @@ async function seed() {
     const studentRes = await client.query(
       `INSERT INTO users (phone, email, password_hash, role, full_name, must_reset_password)
        VALUES ($1, $2, $3, 'student', $4, false)
-       ON CONFLICT (phone) DO UPDATE SET 
-         email = EXCLUDED.email, 
-         password_hash = EXCLUDED.password_hash, 
+       ON CONFLICT (phone) DO UPDATE SET
+         email = EXCLUDED.email,
+         password_hash = EXCLUDED.password_hash,
          full_name = EXCLUDED.full_name,
          must_reset_password = false
        RETURNING id`,
@@ -172,28 +159,6 @@ async function seed() {
         [uRes.rows[0].id, instId, s.batch, s.roll]
       );
       allStudentIds.push({ id: stRes.rows[0].id, batch_id: s.batch });
-    }
-
-    // 9. Generate 5 Days Attendance Records (Aarav ~88%)
-    console.log(' Generating 5 Days Attendance Records...');
-    const today = new Date();
-    for (let d = 0; d < 5; d++) {
-      const dateObj = new Date(today);
-      dateObj.setDate(today.getDate() - d);
-      if (dateObj.getDay() === 0) continue; // skip Sundays
-      const dateStr = dateObj.toISOString().slice(0, 10);
-
-      for (const st of allStudentIds) {
-        const isAarav = st.id === aaravStudentId;
-        const rand = Math.random();
-        const status = isAarav ? (rand > 0.12 ? 'present' : 'absent') : (rand > 0.15 ? 'present' : 'absent');
-        await client.query(
-          `INSERT INTO attendance (institute_id, batch_id, student_id, date, status, marked_by)
-           VALUES ($1, $2, $3, $4, $5, $6)
-           ON CONFLICT (student_id, date) DO NOTHING`,
-          [instId, st.batch_id, st.id, dateStr, status, teacherUserIds[0]]
-        );
-      }
     }
 
     // 10. Questions Bank & Tests Data (Physics, Chemistry, Maths)
@@ -244,68 +209,11 @@ async function seed() {
       }
     }
 
-    // 11. Study Materials Data
-    console.log(' Uploading Study Materials...');
-    const materials = [
-      { title: 'Mechanics Notes PDF', sub: 'Physics', kind: 'pdf', url: 'https://example.com/mechanics-notes.pdf', batch: b1Id },
-      { title: 'Organic Chemistry Notes', sub: 'Chemistry', kind: 'note', url: 'https://example.com/organic-chem.pdf', batch: b1Id },
-      { title: 'Integration Worksheet', sub: 'Mathematics', kind: 'pdf', url: 'https://example.com/integration-worksheet.pdf', batch: b1Id }
-    ];
-
-    for (const m of materials) {
-      await client.query(
-        `INSERT INTO study_materials (institute_id, batch_id, created_by, title, subject, kind, url)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [instId, m.batch, teacherUserIds[0], m.title, m.sub, m.kind, m.url]
-      );
-    }
-
-    // 12. Fee Structures & Payment Records (Aarav: Paid 60,000 / Total 85,000)
-    console.log(' Generating Fee Structures & Payment Ledger...');
-    const fsRes = await client.query(
-      `INSERT INTO fee_structures (institute_id, batch_id, title, total_amount, due_date)
-       VALUES ($1, $2, $3, $4, CURRENT_DATE + INTERVAL '15 days')
-       RETURNING id`,
-      [instId, b1Id, 'Class 12 Science Total Course Fee', 85000]
-    );
-    const fsId = fsRes.rows[0].id;
-
-    // Aarav Patel fee record
-    await client.query(
-      `INSERT INTO fee_records (fee_structure_id, student_id, amount_due, amount_paid, status, due_date)
-       VALUES ($1, $2, 85000, 60000, 'partial', CURRENT_DATE + INTERVAL '15 days')
-       ON CONFLICT (fee_structure_id, student_id) DO NOTHING`,
-      [fsId, aaravStudentId]
-    );
-
-    // Other students fee records
-    const b1Students = allStudentIds.filter(s => s.batch_id === b1Id && s.id !== aaravStudentId);
-    for (const st of b1Students) {
-      await client.query(
-        `INSERT INTO fee_records (fee_structure_id, student_id, amount_due, amount_paid, status, due_date)
-         VALUES ($1, $2, 85000, 85000, 'paid', CURRENT_DATE + INTERVAL '15 days')
-         ON CONFLICT (fee_structure_id, student_id) DO NOTHING`,
-        [fsId, st.id]
-      );
-    }
-
-    // 13. Timetable Slots (Mon-Sat 10:00 AM Physics, Class 12 Science, Room 101, Priya Verma)
-    console.log(' Adding Weekly Timetable Slots...');
-    for (let day = 0; day < 6; day++) {
-      await client.query(
-        `INSERT INTO timetable_slots (institute_id, batch_id, day_of_week, start_time, end_time, subject, room)
-         VALUES ($1, $2, $3, '10:00', '11:00', 'Physics', 'Room 101')`,
-        [instId, b1Id, day]
-      );
-    }
-
     // 14. Broadcast Announcements
     console.log(' Broadcasting Institute Announcements...');
     const announcements = [
       { title: 'Weekly Test Schedule Published', body: 'Physics, Chemistry & Mathematics weekly evaluation test papers are scheduled for Friday 10:00 AM.' },
-      { title: 'Holiday Notice - National Day', body: 'The institute will remain closed on Friday for National Holiday. Online study material is available in student portal.' },
-      { title: 'New Study Material Uploaded', body: 'Mechanics & Organic Chemistry chapter revision worksheets are now available in your materials section.' },
-      { title: 'Parent-Teacher Meeting Scheduled', body: 'Parent meeting scheduled for Saturday at 4:00 PM to discuss Term 1 academic progress and attendance.' }
+      { title: 'Parent-Teacher Meeting Scheduled', body: 'Parent meeting scheduled for Saturday at 4:00 PM to discuss Term 1 academic progress.' }
     ];
 
     for (const a of announcements) {

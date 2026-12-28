@@ -85,7 +85,7 @@ export function Teachers() {
                   {getInitials(t.full_name)}
                 </div>
                 <div>
-                  <h3 className="h3" style={{ lineHeight: 1.2 }}>{t.full_name}</h3>
+                  <h3 className="h3" style={{ lineHeight: 1.2 }}>{t.full_name} · {t.public_id}</h3>
                   <div className="muted" style={{ fontSize: 12 }}>{t.subject || 'General'}</div>
                 </div>
               </div>

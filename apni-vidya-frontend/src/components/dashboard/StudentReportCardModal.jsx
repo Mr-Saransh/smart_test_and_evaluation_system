@@ -88,9 +88,9 @@ export function StudentReportCardModal({ studentId, isOpen, onClose, onOpenDetai
               </div>
             </div>
             <div className="card sc" style={{ background: 'var(--bg-surface)' }}>
-              <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>Avg Time / Test</div>
+              <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>Avg Online Time</div>
               <div className="sn" style={{ fontSize: '1.75rem' }}>
-                {data.metrics.avg_time_min}m
+                {data.metrics.avg_time_min==null?'—':data.metrics.avg_time_min+'m'}
               </div>
             </div>
           </div>
@@ -139,7 +139,7 @@ export function StudentReportCardModal({ studentId, isOpen, onClose, onOpenDetai
                 <tbody>
                   {data.test_history?.map(t => (
                     <tr key={t.id}>
-                      <td style={{ fontWeight: 600 }}>{t.test_title}</td>
+                      <td style={{ fontWeight: 600 }}>{t.test_title} {t.exam_type==='omr'?'· OMR':''}</td>
                       <td className="muted">{t.subject || 'General'}</td>
                       <td><strong>{t.score}</strong> / {t.max_marks}</td>
                       <td>
