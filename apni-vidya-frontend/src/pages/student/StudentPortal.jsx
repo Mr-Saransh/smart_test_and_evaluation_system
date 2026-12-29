@@ -257,16 +257,16 @@ export function StudentPortal() {
                   {t.status_label || (t.status || 'ACTIVE').toUpperCase()}
                 </span>
               </div>
-              <div className="muted" style={{ fontSize: 13, marginBottom: 12 }}>
+              <div className="muted" style={{ marginBottom: 12 }}>
                 {t.subject || 'General'}
               </div>
-              <div className="muted" style={{ fontSize: 12, marginBottom: 16, flex: 1 }}>
+              <div className="muted" style={{ marginBottom: 16, flex: 1 }}>
                 <div className="fx" style={{ gap: 6, marginBottom: 4 }}>
                   🕒 {t.duration_min} mins &bull; 🎯 {t.total_marks} marks &bull; 📝 {t.question_count || 0}{' '}
                   Qs
                 </div>
                 {t.start_date && t.end_date && (
-                  <div className="fx" style={{ gap: 6, fontSize: 11 }}>
+                  <div className="fx" style={{ gap: 6 }}>
                     📅 {formatDate(t.start_date)} – {formatDate(t.end_date)}
                   </div>
                 )}
@@ -294,7 +294,7 @@ export function StudentPortal() {
                     className="fxb"
                     style={{ background: 'var(--bg-secondary)', padding: '10px 12px', borderRadius: 8 }}
                   >
-                    <div style={{ fontSize: 13 }}>
+                    <div style={{ fontSize: '0.9rem' }}>
                       Score:{' '}
                       <strong style={{ color: getScoreColor((t.score / (t.max_marks || 1)) * 100) }}>
                         {t.score}/{t.max_marks}

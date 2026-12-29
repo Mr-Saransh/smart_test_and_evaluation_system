@@ -108,8 +108,8 @@ export default function Editor({ exam: e, batches, done }) {
             </select>
           </label>
         </div>
-        <div className="bar">
-          Paper sets{' '}
+        <div className="bar paper-sets">
+          <span>Paper sets</span>
           {abc.map((s) => (
             <label key={s}>
               <input

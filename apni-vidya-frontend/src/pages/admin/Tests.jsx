@@ -435,14 +435,12 @@ export function Tests() {
           </button>
         </div>
 
-        <div className="fxb" style={{ marginBottom: 20 }}>
-          <div className="fx" style={{ gap: 12 }}>
-            <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Select Batch:</label>
-            <select className="sel" value={batchFilter} onChange={e => setBatchFilter(e.target.value)} style={{ minWidth: 200, padding: '6px 12px' }}>
-              <option value="" disabled>Select Batch</option>
-              {batches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-          </div>
+        <div className="fx" style={{ marginBottom: 20, gap: 12, maxWidth: 380 }}>
+          <label htmlFor="tests-batch" style={{ flex: 'none', fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Batch</label>
+          <select id="tests-batch" className="sel" value={batchFilter} onChange={e => setBatchFilter(e.target.value)} style={{ padding: '6px 12px' }}>
+            <option value="" disabled>Select Batch</option>
+            {batches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
         </div>
 
         <div className="glass-panel" style={{ padding: 0, overflow: 'hidden', borderRadius: 'var(--radius-xl)' }}>
@@ -458,7 +456,7 @@ export function Tests() {
                 onAction={handleOpenCreate}
               />
             ) : (
-              <table className="data-grid">
+              <table className="data-grid tests-list">
                 <thead>
                   <tr>
                     <th>Test Name & Details</th>
@@ -475,18 +473,18 @@ export function Tests() {
                       <tr key={t.id} onClick={() => openAnalytics(t)} style={{ cursor: 'pointer', background: isSelected ? 'var(--bg-subtle)' : 'transparent' }}>
                         <td data-label="Test Name & Details">
                           <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{t.title}</div>
-                          <div className="muted" style={{ fontSize: '0.8125rem' }}>{t.subject || 'General'} {t.chapter ? `• ${t.chapter}` : ''}</div>
-                          <div className="muted" style={{ fontSize: '0.75rem' }}>{t.duration_min} mins &bull; {t.total_marks} marks &bull; {t.question_count || 0} Questions</div>
+                          <div className="muted">{t.subject || 'General'} {t.chapter ? `• ${t.chapter}` : ''}</div>
+                          <div className="muted">{t.duration_min} mins &bull; {t.total_marks} marks &bull; {t.question_count || 0} Questions</div>
                         </td>
                         <td data-label="Schedule & Limits">
-                          <div style={{ fontSize: '0.8125rem' }}>Attempts Limit: {t.attempt_limit || 1}</div>
-                          <div className="muted" style={{ fontSize: '0.75rem' }}>
+                          <div>Attempts Limit: {t.attempt_limit || 1}</div>
+                          <div className="muted">
                             {t.start_date ? formatDate(t.start_date) : 'Always open'} - {t.end_date ? formatDate(t.end_date) : 'No end date'}
                           </div>
                         </td>
                         <td data-label="Submissions & Avg">
                           <div style={{ fontWeight: 600 }}>{t.submission_count || 0} Submissions</div>
-                          <div className="muted" style={{ fontSize: '0.75rem' }}>
+                          <div className="muted">
                             Avg Score: <strong style={{ color: getScoreColor(t.avg_score_pct) }}>{t.avg_score_pct ? `${t.avg_score_pct}%` : 'N/A'}</strong>
                           </div>
                         </td>

@@ -104,7 +104,6 @@ export function DashboardLayout() {
           <button
             onClick={() => setIsMobileMenuOpen(false)}
             className="btn-icon mobile-close-btn"
-            style={{ width: 28, height: 28 }}
             title="Close menu"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-tertiary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -159,7 +158,7 @@ export function DashboardLayout() {
         {/* Mobile Header */}
         <div className="topbar-mobile">
           <div className="fx" style={{ gap: 10 }}>
-            <button className="btn-icon" aria-label="Open menu" onClick={() => setIsMobileMenuOpen(true)} style={{ width: 36, height: 36 }}>
+            <button className="btn-icon" aria-label="Open menu" onClick={() => setIsMobileMenuOpen(true)}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="3" y1="12" x2="21" y2="12"></line>
                 <line x1="3" y1="6" x2="21" y2="6"></line>
@@ -174,7 +173,7 @@ export function DashboardLayout() {
             </div>
           </div>
           <div className="fx" style={{ gap: 10 }}>
-            <button className="btn-icon" onClick={toggleDark} style={{ width: 32, height: 32 }}>
+            <button className="btn-icon" onClick={toggleDark} aria-label="Toggle dark mode">
               {darkMode ? '☀️' : '🌙'}
             </button>
             <div className="sidebar-avatar" style={{ width: 30, height: 30, fontSize: '0.7rem', border: 'none', background: 'var(--gradient-brand)', color: 'white' }}>
@@ -197,9 +196,10 @@ export function DashboardLayout() {
               <button
                 key={item.id}
                 className={`bottom-nav-item${active ? ' active' : ''}`}
+                aria-current={active ? 'page' : undefined}
                 onClick={() => navigate(item.path)}
               >
-                <item.icon size={active ? 22 : 20} />
+                <item.icon size={23} />
                 <span className="nav-label">{({announcements:'News',overview:role==='super_admin'?'Users':'Home',leaderboard:'Ranks',home:'Home'})[item.id]||item.label}</span>
               </button>
             );

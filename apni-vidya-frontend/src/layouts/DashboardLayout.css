@@ -132,16 +132,63 @@ a.exam-row:hover strong,
   }
 }
 @media (max-width: 768px) {
+  html:has(.app-layout) {
+    font-size: 100%;
+  }
+  .topbar-mobile {
+    padding: 6px 12px;
+  }
+  .topbar-mobile .btn-icon,
+  .sidebar .mobile-close-btn {
+    width: 44px;
+    height: 44px;
+  }
   .topbar-mobile > .fx:first-child > .fx {
     flex-shrink: 1;
   }
   .mobile-bottom-nav .bottom-nav-item {
+    min-height: 50px;
+    justify-content: center;
+    gap: 4px;
     padding-inline: 2px;
     min-width: 0;
     flex: 1;
   }
   .mobile-bottom-nav .nav-label {
-    font-size: clamp(9px, 2.5vw, 11px);
+    font-size: clamp(0.6875rem, 3.35vw, 0.8125rem);
+  }
+  .bottom-nav-item:not(.active) {
+    color: var(--text-secondary);
+  }
+  .sidebar .sb-item {
+    min-height: 44px;
+    font-size: 0.9375rem;
+  }
+  .sidebar-group-label,
+  .sidebar-logo-sub,
+  .sidebar-user-role {
+    font-size: 0.75rem;
+    color: var(--navy-400);
+  }
+  .app-layout :is(.btn, .tab) {
+    min-height: 44px;
+    font-size: 0.9375rem;
+    white-space: normal;
+    max-width: 100%;
+  }
+  .app-layout .tab {
+    flex: 1 1 auto;
+    padding-inline: 12px;
+  }
+  .app-layout :is(.field label, .checkbox-row, .page-subtitle, .muted, .data-grid td, .tbl td) {
+    font-size: 0.875rem;
+  }
+  .app-layout :is(.field-hint, .badge, .data-grid td::before) {
+    font-size: 0.8125rem;
+  }
+  .page-content > details > summary {
+    font-size: 0.875rem;
+    padding-block: 10px;
   }
   .sidebar.mobile-open {
     z-index: 310;
@@ -160,8 +207,37 @@ a.exam-row:hover strong,
     justify-content: start;
   }
   .exam-actions .btn {
-    font-size: 0.8rem;
     padding-inline: 10px;
+  }
+  .exam-home small,
+  .exam-row b {
+    font-size: 0.875rem;
+  }
+  .exam-home .exam-row,
+  .exam-home .card p {
+    font-size: 1rem;
+  }
+}
+
+@media screen and (max-width: 640px) {
+  .tests-list tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  .tests-list td:nth-child(-n+3) {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 3px;
+  }
+  .tests-list td:first-child > div:first-child {
+    font-size: 1rem;
+  }
+  .tests-list td:nth-child(n+4) {
+    align-items: center;
+  }
+  .tests-list td:nth-child(n+4)::before {
+    display: none;
   }
 }
 

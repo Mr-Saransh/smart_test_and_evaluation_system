@@ -38,6 +38,12 @@
   .sa-metrics>div { padding:10px }
   .sa-metrics span { font-size:12px; gap:5px }
 }
+@media screen and (max-width:768px) {
+  .student-analytics, .student-analytics summary { font-size:16px }
+  .sa-metrics span, .sa-score, .sa-topic, .student-analytics details+details { font-size:14px }
+  .sa-metrics small, .sa-heading>b { font-size:13px }
+  .student-analytics summary { min-height:44px; padding-block:10px }
+}
 @media print {
   .assessment-report-page .no-print,body:has(.report-card-content) :is(#root,.modal-header,.modal-footer) { display:none!important }
   body:has(.report-card-content),body:has(.report-card-content) :is(.modal-overlay,.modal-content,.modal-body) { position:static!important; display:block!important; height:auto!important; max-height:none!important; overflow:visible!important; padding:0!important; width:auto!important; max-width:none!important }

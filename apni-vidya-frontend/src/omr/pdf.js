@@ -63,7 +63,7 @@ function typography(doc, font, bold = false) {
     },
   };
 }
-export async function sheets(e, students = [{}], assigned = '') {
+export async function sheets(e, students = [{}]) {
   const doc = await PDFDocument.create(),
     font = await doc.embedFont(StandardFonts.HelveticaBold);
   const writer = typography(doc, font, true);
@@ -126,7 +126,7 @@ export async function sheets(e, students = [{}], assigned = '') {
       text('Mark exactly one assigned set.', 570, 401, 18);
       l.sets.forEach((pt, i) => {
         text('ABCD'[i], 597 + i * 61, 450);
-        bubble(pt, 'ABCD'[i] === assigned);
+        bubble(pt);
       });
       a.drawImage(codes[page], {
         x: l.qr[0] * w,
@@ -135,7 +135,10 @@ export async function sheets(e, students = [{}], assigned = '') {
         height: l.size * scale,
       });
       text('Fill circles completely in black or blue ink.', 570, 556, 19);
-      text('Repeat your ID and set on every page.', 570, 588, 19);
+      text(
+        student.public_id ? 'Check your ID and mark your set on every page.' : 'Repeat your ID and set on every page.',
+        570, 588, 19,
+      );
       text('Student signature    _______________________', 570, 665);
       text('Invigilator                 _______________________', 570, 731);
       rect(130, 783, 980, 2, true);

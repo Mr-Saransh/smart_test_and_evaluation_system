@@ -1,6 +1,7 @@
 .omr {
   --ink: var(--text-primary, #15233f);
   --brand: var(--color-primary, #4f46e5);
+  --bg-card: var(--bg-surface, #fff);
   color: var(--ink);
   min-width: 0;
   max-width: 100%;
@@ -157,9 +158,6 @@
   padding: 5px;
   margin: 10px 0;
 }
-.omr .grid.names {
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-}
 .omr .grid button {
   padding: 5px;
 }
@@ -248,21 +246,150 @@
   color: var(--brand);
   text-decoration: underline;
 }
-@media (max-width: 840px) {
+@media screen and (max-width: 840px) {
+  .omr {
+    font-size: 16px;
+  }
+  .omr h1 {
+    font-size: 22px;
+  }
+  .omr h2 {
+    font-size: 20px;
+  }
+  .omr h3 {
+    font-size: 18px;
+  }
+  .omr small,
+  .omr table {
+    font-size: 14px;
+  }
+  .omr label {
+    font-size: 15px;
+    text-transform: none;
+  }
   .omr .split {
     display: block;
   }
-  .omr .actions {
-    bottom: calc(74px + env(safe-area-inset-bottom));
+  .omr .exam-links {
+    margin-top: 0;
   }
-  .omr button {
-    font-size: 13px;
-    padding: 8px;
+  .omr .exam-links:has(.primary) button {
+    flex: 1 1 auto;
+  }
+  .omr .exam-title {
+    margin-bottom: 0;
+    justify-content: space-between;
+  }
+  .omr .exam-title h1 {
+    margin: 0;
+    flex: 1;
+  }
+  .omr .exam-stage {
+    background: var(--bg-subtle);
+    border-radius: 8px;
+    padding: 4px 9px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .omr .exam-meta,
+  .omr .exam-list-item p {
+    font-size: 15px;
+  }
+  .omr .exam-counts {
+    font-size: 14px;
+  }
+  .omr :is(.exam-meta, .exam-counts) span,
+  .omr time {
+    display: inline-block;
+  }
+  .omr nav.bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(137px, 1fr));
+    align-items: stretch;
+  }
+  .omr .panel > :first-child {
+    margin-top: 0;
+  }
+  .omr .panel > :last-child {
+    margin-bottom: 0;
+  }
+  .omr .actions {
+    bottom: calc(var(--mobile-nav-height, 64px) + 8px + env(safe-area-inset-bottom));
+    font-size: 14px;
+  }
+  .omr .actions button {
+    flex: 1 1 112px;
+    align-self: stretch;
+  }
+  .omr button,
+  .omr .file {
+    min-height: 44px;
+    min-width: 44px;
+    font-size: 15px;
+    padding: 9px 10px;
+  }
+  .omr .file,
+  .omr label:has(> input[type='checkbox']) {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    gap: 8px;
+  }
+  .omr input[type='checkbox'] {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    accent-color: var(--brand);
+  }
+  .omr .paper-sets {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .omr .paper-sets > span {
+    grid-column: 1 / -1;
+  }
+  .omr .paper-sets label {
+    justify-content: center;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+  }
+  .omr .paper-sets label:has(:checked) {
+    border-color: var(--brand);
+  }
+  .omr summary {
+    padding-block: 10px;
   }
   .omr input:not([type='checkbox']),
   .omr textarea,
   .omr select {
     font-size: 16px;
+  }
+}
+@media screen and (max-width: 480px) {
+  .omr .exam-list-item {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .omr .exam-list-item > div {
+    grid-column: 1 / -1;
+  }
+  .omr .exam-list-item p {
+    margin-bottom: 0;
+  }
+  .omr .exam-list-item .exam-stage {
+    justify-self: start;
+  }
+  .omr .exam-list-item button {
+    min-width: 90px;
+  }
+  .omr nav.bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .omr nav.bar button {
+    padding-inline: 5px;
+  }
+  .omr fieldset.panel > .bar > button {
+    flex: 1 1 auto;
   }
 }
 @media print {

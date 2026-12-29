@@ -44,8 +44,19 @@ async function check() {
         [4, 1],
       ],
     ]);
-    const outputs = await p.evaluate(async ({ exam: e, rows }) => {
-      const { sheets, papers } = await import('/src/omr/pdf.js');
+    await p.goto(url + '/teacher/tests?omr=' + data.exam);
+    await p.getByRole('button', { name: 'Question papers', exact: true }).click();
+    await p.getByLabel('Paper set').selectOption('C');
+    await p.getByRole('button', { name: 'OMR sheets', exact: true }).click();
+    assert.equal(await p.locator('.omr fieldset select, .omr fieldset input[type=checkbox]').count(), 0);
+    const [batch] = await Promise.all([
+      p.waitForEvent('download'),
+      p.getByRole('button', { name: 'Download batch OMR' }).click(),
+    ]);
+    assert.equal(batch.suggestedFilename(), 'omr-batch-' + data.exam + '.pdf');
+    const bytes = require('node:fs').readFileSync(await batch.path()).toString('base64');
+    const outputs = await p.evaluate(async ({ exam: e, rows, bytes }) => {
+      const { papers } = await import('/src/omr/pdf.js');
       const { pdf, raster } = await import('/src/omr/documents.js');
       const { pixels, reader } = await import('/src/omr/vision.js');
       const r = reader(),
@@ -55,21 +66,27 @@ async function check() {
         if (pages.numPages < 4) throw Error('Missing paper sets');
         await pages.destroy();
       }
-      const doc = await pdf(new Blob([await sheets(e, [rows[0]], 'C')]));
+      const doc = await pdf(new Blob([Uint8Array.from(atob(bytes), c => c.charCodeAt(0))]));
+      if (doc.numPages !== rows.length * l.pages.length) throw Error('Incomplete batch PDF');
       const c = await raster(await doc.getPage(1));
       const ctx = c.getContext('2d');
-      function fill(i, j, alpha = 1) {
-        const [x, y] = l.pages[0].rows[i][j];
+      function mark([x, y], alpha = 1) {
         ctx.beginPath();
         ctx.fillStyle = 'rgba(0,0,0,' + alpha + ')';
         ctx.arc(x * c.width, y * c.height, 15, 0, 7);
         ctx.fill();
       }
-      fill(0, 0);
-      fill(2, 1);
-      fill(2, 3);
-      fill(3, 3, 0.4);
-      fill(4, 1, 0.28);
+      for (const [x, y] of l.sets) {
+        if (ctx.getImageData(x * c.width, y * c.height, 1, 1).data[0] < 240)
+          throw Error('Paper set should be unmarked');
+      }
+      mark(l.sets[2]);
+      const answers = l.pages[0].rows;
+      mark(answers[0][0]);
+      mark(answers[2][1]);
+      mark(answers[2][3]);
+      mark(answers[3][3], 0.4);
+      mark(answers[4][1], 0.28);
 
       const out = [];
       for (const mode of ['plain', 'turned', 'shadow', 'perspective', 'qr', 'missing']) {
@@ -124,7 +141,7 @@ async function check() {
       r.stop();
       await doc.destroy();
       return out;
-    }, info);
+    }, { ...info, bytes });
     for (const [mode, scan] of outputs) {
       if (mode === 'qr' || mode === 'missing') {
         assert.equal(typeof scan, 'string');

@@ -11,12 +11,12 @@ import './omr.css';
 const base = '/tests/omr';
 function Printing({ e, rows, tab }) {
   const [set, choose] = useState(''),
-    [ids, select] = useState([]),
     [busy, wait] = useState(false);
   async function file(fn, label) {
     wait(true);
     try {
-      download(await fn(), label + '-' + e.id + '-' + (set || 'all') + '.pdf');
+      const suffix = tab === 'Question papers' ? '-' + (set || 'all') : '';
+      download(await fn(), label + '-' + e.id + suffix + '.pdf');
     } catch (err) {
       toast(err.message);
     } finally {
@@ -27,68 +27,44 @@ function Printing({ e, rows, tab }) {
   return (
     <fieldset className="panel" disabled={busy}>
       <h2>{tab}</h2>
-      <label>
-        Paper set
-        <select value={set} onChange={(ev) => choose(ev.target.value)}>
-          <option value="">{tab === 'OMR sheets' ? 'Leave unmarked' : 'All sets'}</option>
-          {e.sets.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-      </label>
       {tab === 'Question papers' ? (
-        <div className="bar">
-          <button className="primary" onClick={() => file(() => papers(e, sets, false), 'paper')}>
-            Download papers
-          </button>
-          <button onClick={() => file(() => papers(e, sets, true), 'key-v' + e.version)}>
-            Teacher key v{e.version}
-          </button>
-        </div>
+        <>
+          <label>
+            Paper set
+            <select value={set} onChange={(ev) => choose(ev.target.value)}>
+              <option value="">All sets</option>
+              {e.sets.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          <div className="bar">
+            <button className="primary" onClick={() => file(() => papers(e, sets, false), 'paper')}>
+              Download papers
+            </button>
+            <button onClick={() => file(() => papers(e, sets, true), 'key-v' + e.version)}>
+              Teacher key v{e.version}
+            </button>
+          </div>
+        </>
       ) : (
         <>
-          <p>Print A4 at actual size, one side only. Complete every ID column and mark one set per page.</p>
-          <button onClick={() => file(() => sheets(e), 'blank')}>Generic sheet</button>
-          <h3>Personalized sheets</h3>
-          <label>
-            <input
-              type="checkbox"
-              checked={ids.length === rows.length}
-              onChange={(ev) => select(ev.target.checked ? rows.map((r) => r.public_id) : [])}
-            />{' '}
-            Entire batch
-          </label>
-          <div className="grid names">
-            {rows.map((r) => (
-              <label key={r.public_id}>
-                <input
-                  type="checkbox"
-                  checked={ids.includes(r.public_id)}
-                  onChange={(ev) =>
-                    select(ev.target.checked ? [...ids, r.public_id] : ids.filter((x) => x !== r.public_id))
-                  }
-                />{' '}
-                {r.full_name} · {r.public_id}
-              </label>
-            ))}
+          <p>
+            {rows.length
+              ? 'One PDF for the entire batch, with student names and IDs filled in.'
+              : 'No students in this batch. You can still print a blank sheet.'}
+          </p>
+          <div className="bar">
+            <button
+              disabled={!rows.length}
+              className="primary"
+              onClick={() => file(() => sheets(e, rows), 'omr-batch')}
+            >
+              Download batch OMR
+            </button>
+            <button onClick={() => file(() => sheets(e), 'omr-blank')}>Blank sheet</button>
           </div>
-          <button
-            disabled={!ids.length}
-            className="primary"
-            onClick={() =>
-              file(
-                () =>
-                  sheets(
-                    e,
-                    rows.filter((r) => ids.includes(r.public_id)),
-                    set,
-                  ),
-                'personalized',
-              )
-            }
-          >
-            Download {ids.length} personalized
-          </button>
+          <p>Students mark their paper set on every page. Print single-sided on A4 at actual size.</p>
         </>
       )}
       {busy && <progress />}
@@ -351,7 +327,7 @@ export default function Desk({ batches }) {
   ];
   return (
     <section className="omr">
-      <div className="bar no-print">
+      <div className="bar exam-links no-print">
         <button
           disabled={inFlight || tab === 'Scan & evaluate'}
           onClick={() => go(id === 'all' ? '' : 'all')}
@@ -380,14 +356,14 @@ export default function Desk({ batches }) {
             : !list.length
               ? 'Create your first paper exam to start.'
               : list.map((t) => (
-                  <div className="bar line" key={t.id}>
+                  <div className="bar line exam-list-item" key={t.id}>
                     <div style={{ flex: '1 1 160px' }}>
                       <strong>{t.title}</strong>
                       <p>
-                        {t.batch} · {t.subject} · {t.date}
+                        {t.batch} · {t.subject} · <time>{t.date}</time>
                       </p>
                     </div>
-                    <span>{t.stage}</span>
+                    <span className="exam-stage">{t.stage}</span>
                     <button onClick={() => go(t.id)}>Open</button>
                   </div>
                 ))}
@@ -400,13 +376,13 @@ export default function Desk({ batches }) {
         <progress />
       ) : (
         <>
-          <div className="bar">
+          <div className="bar exam-title">
             <h1>{e.title}</h1>
-            <strong>{e.stage}</strong>
+            <strong className="exam-stage">{e.stage}</strong>
           </div>
-          <p>
-            {e.subject} · {e.batch} · {e.date} · {e.duration_min} min · {e.paper.length} questions ·{' '}
-            {e.total_marks} marks · Sets {e.sets.join(', ')}
+          <p className="exam-meta">
+            {e.subject} · {e.batch} · <time>{e.date}</time> · <span>{e.duration_min} min</span> ·{' '}
+            <span>{e.paper.length} questions</span> · <span>{e.total_marks} marks</span> · <span>Sets {e.sets.join(', ')}</span>
           </p>
           {pending.length > 0 && (
             <div role="alert">
@@ -466,7 +442,7 @@ export default function Desk({ batches }) {
             </>
           ) : (
             <>
-              <nav className="bar no-print">
+              <nav className="bar no-print" aria-label="Exam sections">
                 {tabs.map((t) => (
                   <button
                     key={t}
@@ -478,9 +454,10 @@ export default function Desk({ batches }) {
                   </button>
                 ))}
               </nav>
-              <p>
-                {rows.length} eligible · {present.length} evaluated · {missing.length - absent.length}{' '}
-                remaining · {absent.length} AB · {inFlight ? 1 : 0} in review · Key v{e.version}
+              <p className="exam-counts">
+                <span>{rows.length} eligible</span> · <span>{present.length} evaluated</span> ·{' '}
+                <span>{missing.length - absent.length} remaining</span> · <span>{absent.length} AB</span> ·{' '}
+                <span>{inFlight ? 1 : 0} in review</span> · <span>Key v{e.version}</span>
               </p>
               {tab !== 'Scan & evaluate' &&
                 e.sessions?.map((session) => (
