@@ -37,7 +37,7 @@ cd "$FRONTEND_DIR"
 npm install
 
 echo "── [2/5] Building frontend (production bundle) ─────────────"
-npm run build
+VITE_API_URL=/api npm run build
 
 echo "── [3/5] Copying build into backend/public ──────────────────"
 rm -rf "$BACKEND_DIR/public"

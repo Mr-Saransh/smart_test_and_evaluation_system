@@ -4,6 +4,15 @@
    ═══════════════════════════════════════════════ */
 
 const REAL_API = import.meta.env.VITE_API_URL || '/api';
+const tokenKey = 'av2_token';
+export const sessionToken = () => sessionStorage.getItem(tokenKey) || localStorage.getItem(tokenKey);
+export const sessionRemembered = () => !sessionStorage.getItem(tokenKey);
+export function storeToken(token, remember) {
+  sessionStorage.removeItem(tokenKey);
+  localStorage.removeItem(tokenKey);
+  if (token) (remember ? localStorage : sessionStorage).setItem(tokenKey, token);
+}
+
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 /* ─── Global toast bus ─── */
@@ -28,7 +37,7 @@ function triggerAuthExpired() {
 
 /* ─── Core fetch wrapper ─── */
 async function realApi(path, opts = {}) {
-  const token = localStorage.getItem('av2_token');
+  const token = sessionToken();
   const headers = {
     ...(opts.isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -42,15 +51,20 @@ async function realApi(path, opts = {}) {
 
   const r = await fetch(`${REAL_API}${path}`, fetchOpts);
 
-  if (r.status === 401 && token && token===localStorage.getItem('av2_token')) {
+  if (r.status === 401 && token && token===sessionToken()) {
     if (!path.includes('/auth/login') && !path.includes('/auth/change-password')) {
       triggerAuthExpired();
-      throw new Error('Session expired. Please sign in again.');
+      throw Object.assign(new Error('Session expired. Please sign in again.'), { status: 401 });
     }
   }
 
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(d.error || 'Request failed'),{status:r.status});
+  const d = await r.json().catch(() => path.startsWith('/auth/') ? null : {});
+  if (!r.ok || (path.startsWith('/auth/') && !d)) {
+    const message = r.status >= 500 && r.status !== 503
+      ? 'Service unavailable. Please try again shortly.'
+      : d?.details?.[0]?.message || d?.error || 'Request failed. Please try again.';
+    throw Object.assign(new Error(message), { status: r.status });
+  }
   return d;
 }
 
@@ -69,7 +83,9 @@ async function _mutate(method, p, b, okMsg) {
     if (okMsg) toast(okMsg, 'success');
     return r;
   } catch (e) {
-    toast(e.message || 'Something went wrong. Please try again.', 'error');
+    if (!p.startsWith('/auth/') || ['/auth/verify-email', '/auth/import-accounts'].includes(p)) {
+      toast(e.message || 'Something went wrong. Please try again.', 'error');
+    }
     throw e;
   }
 }

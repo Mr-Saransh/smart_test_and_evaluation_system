@@ -1,10 +1,6 @@
 require('dotenv').config();
 const db = require('../src/config/db');
 
-// Ordered list of migrations. Each module exports { name, sql }. Every SQL block
-// is idempotent (IF NOT EXISTS / ADD COLUMN IF NOT EXISTS), so an existing
-// database that predates schema_migrations adopts the tracking cleanly: each
-// migration runs once, records itself, and is skipped thereafter.
 const migrations = [
   require('./run.js'),
   require('./002_platform.js'),
@@ -28,44 +24,53 @@ const migrations = [
   require('./020_scan_sessions.js'),
   require('./021_batch_faculty.js'),
   require('./022_online_attempts.js'),
+  require('./023_email_recovery.js'),
 ];
 
-async function migrate() {
-  await db.query(
-    `CREATE TABLE IF NOT EXISTS schema_migrations (
-       name        VARCHAR(255) PRIMARY KEY,
-       applied_at  TIMESTAMPTZ DEFAULT now()
-     )`
-  );
+const authMigrations = migrations.filter(m => ['018_identity', '023_email_recovery'].includes(m.name));
 
-  const applied = new Set(
-    (await db.query('SELECT name FROM schema_migrations')).rows.map((r) => r.name)
-  );
-
-  let ran = 0;
-  for (const m of migrations) {
-    if (applied.has(m.name)) {
-      console.log(`• skip   ${m.name} (already applied)`);
-      continue;
+async function migrate(client, selected = migrations) {
+  await client.query('BEGIN');
+  try {
+    await client.query("SET LOCAL lock_timeout = '10s'");
+    await client.query('SELECT pg_advisory_xact_lock(7124023)');
+    await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+      name VARCHAR(255) PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT now()
+    )`);
+    const applied = new Set((await client.query('SELECT name FROM schema_migrations')).rows.map(r => r.name));
+    if (selected === authMigrations && !applied.has('017_batch_teacher_id')) {
+      throw new Error('Apply the base schema through migration 017 before the authentication upgrade.');
     }
-    const client = await db.getClient();
-    try {
-      await client.query('BEGIN');
+    const pending = selected.filter(m => !applied.has(m.name));
+    for (const m of pending) {
       await client.query(m.sql);
       await client.query('INSERT INTO schema_migrations (name) VALUES ($1)', [m.name]);
-      await client.query('COMMIT');
-      console.log(`✓ apply  ${m.name}`);
-      ran++;
-    } catch (err) {
-      await client.query('ROLLBACK');
-      console.error(`✗ FAILED ${m.name}: ${err.message}`);
-      process.exit(1);
-    } finally {
-      client.release();
     }
+    await client.query('COMMIT');
+    return pending.map(m => m.name);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
   }
-  console.log(`\nMigrations complete — ${ran} applied, ${migrations.length - ran} already up to date.`);
-  process.exit(0);
 }
 
-migrate();
+async function run() {
+  const args = process.argv.slice(2);
+  if (args.length && (args.length !== 1 || args[0] !== '--auth-only')) throw new Error('Unknown migration option');
+  const client = await db.getClient();
+  try {
+    const applied = await migrate(client, args.length ? authMigrations : migrations);
+    console.log('Migrations applied:', applied.join(', ') || 'none');
+  } finally {
+    client.release();
+  }
+}
+
+if (require.main === module) {
+  run().catch(err => {
+    console.error('Migration failed:', err.message);
+    process.exitCode = 1;
+  }).finally(() => db.pool.end());
+}
+
+module.exports = { migrate, migrations, authMigrations };

@@ -10,12 +10,13 @@ export function Overview() {
     tests = base + '/tests';
   const [data, set] = useState(null);
   const [error, fail] = useState('');
+  const instituteId = institute?.id;
   useEffect(() => {
-    if (!institute) return;
+    if (!instituteId) return;
     let current = true;
     set(null);
     fail('');
-    GET('/dashboard' + base + '/' + institute.id)
+    GET('/dashboard' + base + '/' + instituteId)
       .then((d) => {
         if (current) set(d);
       })
@@ -25,7 +26,7 @@ export function Overview() {
     return () => {
       current = false;
     };
-  }, [institute?.id, base]);
+  }, [instituteId, base]);
   if (!institute)
     return (
       <section className="card">
@@ -101,19 +102,22 @@ export function Overview() {
   );
   return (
     <main className="exam-home">
+      {user.online_enabled === false && (
+        <p className="card" role="status">Exam tools are temporarily unavailable. You can still manage your account and institute profile.</p>
+      )}
       <header>
         <div>
           <small>{institute.name}</small>
           <h1 className="h1">{teacher ? 'My examinations' : 'Examination overview'}</h1>
         </div>
-        <div className="exam-actions">
+        {user.online_enabled !== false && <div className="exam-actions">
           <Link className="btn bs" to={tests + '?new=online'}>
             + Online test
           </Link>
           <Link className="btn bp" to={tests + '?omr=new'}>
             + Offline OMR exam
           </Link>
-        </div>
+        </div>}
       </header>
       <section className="exam-metrics">
         {cards.map(([label, value, to]) => (

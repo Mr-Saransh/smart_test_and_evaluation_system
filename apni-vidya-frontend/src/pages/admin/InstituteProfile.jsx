@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { GET, POST, PUT, toast } from '../../utils/api';
+import { POST, PUT, toast } from '../../utils/api';
 import { CopyIcon, DownloadIcon } from '../../components/common/Icons';
 
 export function InstituteProfile() {
@@ -16,14 +16,14 @@ export function InstituteProfile() {
   const set = (k) => (e) => setForm(prev => ({ ...prev, [k]: e.target.value }));
 
   const save = async () => {
-    if (!form.name) { toast('Institute name is required'); return; }
+    if (!form.name.trim()) { toast('Institute name is required'); return; }
     setSaving(true);
     try {
       if (institute) {
         const u = await PUT(`/institutes/${institute.id}`, form, 'Institute updated');
         setInstitute(u);
       } else {
-        const n = await POST('/institutes', form, 'Institute created');
+        const n = await POST('/institutes', { ...form, name: form.name.trim() }, 'Institute created. Your 7-day trial has started.');
         setInstitute(n);
       }
     } catch { /* handled by api */ }
@@ -34,7 +34,7 @@ export function InstituteProfile() {
     if (!institute) return;
     setQrLoading(true);
     try {
-      const res = await POST(`/institutes/${institute.id}/qr`);
+      const res = await POST(`/institutes/${institute.id}/regenerate-qr`);
       if (res?.qr_code_data) setInstitute({ ...institute, qr_code_data: res.qr_code_data });
       toast('QR code regenerated', 'success');
     } catch { /* */ }

@@ -30,7 +30,7 @@ async function lookup(body) {
 async function issue(req, res, next) {
   try {
     const smtp = getTransporter();
-    if (!smtp) return res.status(503).json({ error: 'Email delivery is not configured.' });
+    if (!smtp && !req.body.otp) return res.status(503).json({ error: 'Email delivery is not configured.' });
     const verifying = !!req.user;
     const u = verifying
       ? (await db.query('SELECT * FROM users WHERE id=$1 AND is_active', [req.user.id])).rows[0]
@@ -40,46 +40,55 @@ async function issue(req, res, next) {
       if (!u.email || !u.institute_id)
         return res.status(400).json({ error: 'Institute and email are required' });
       if (req.body.otp) {
-        if (!(await consume({ ...u, verified_email: u.email }, req.body.otp)))
+        if (!(await consume(u, req.body.otp, 'verify')))
           return res.status(400).json({ error: 'Invalid or expired code' });
-        await db.query('UPDATE users SET verified_email=email WHERE id=$1 AND email=$2', [u.id, u.email]);
+        const verified = await db.query('UPDATE users SET verified_email=email WHERE id=$1 AND email=$2 AND is_active', [u.id, u.email]);
+        if (!verified.rowCount) return res.status(400).json({ error: 'Your email changed. Request a new code.' });
         return res.json({ verified: true });
       }
     }
-    const ok = () =>
-      res.json({
-        message:
-          'Only verified email addresses can receive codes. If none arrives, sign in with your password and verify your email.',
-      });
+    if (verifying && !u) return res.status(401).json({ error: 'Sign in again.' });
+    const ok = () => res.json({
+      message: 'Check your verified email. Codes expire after 5 minutes. Wait a minute before resending, or sign in with your password to verify your email under Account.',
+    });
     if (!u?.email || (!verifying && u.email !== u.verified_email)) return ok();
     const code = String(crypto.randomInt(100000, 1000000));
+    const digest = await bcrypt.hash(code, 10);
     const result = await db.query(
-      `INSERT INTO av_login_codes(user_id,institute_id,email,digest,expires)
- VALUES($1,$2,$3,$4,now()+interval '5 minutes') ON CONFLICT(user_id) DO UPDATE SET
- digest=excluded.digest,institute_id=excluded.institute_id,email=excluded.email,expires=excluded.expires,attempts=0
- WHERE av_login_codes.expires<now()+interval '4 minutes' RETURNING user_id`,
-      [u.id, u.institute_id, u.email, await bcrypt.hash(code, 10)],
+      `INSERT INTO av_login_codes(user_id,institute_id,email,digest,expires,purpose)
+       VALUES($1,$2,$3,$4,now()+interval '5 minutes',$5)
+       ON CONFLICT(user_id) DO UPDATE SET institute_id=excluded.institute_id,email=excluded.email,
+       digest=excluded.digest,expires=excluded.expires,attempts=0,purpose=excluded.purpose
+       WHERE av_login_codes.expires<=now()+interval '4 minutes'`,
+      [u.id, u.institute_id, u.email, digest, verifying ? 'verify' : 'login'],
     );
-    if (!result.rowCount && verifying)
-      return res.status(429).json({ error: 'Wait one minute before requesting another code' });
-    if (result.rowCount)
+    if (!result.rowCount) {
+      if (verifying) return res.status(429).json({ error: 'Wait one minute before requesting another code.' });
+      return ok();
+    }
+    try {
       await smtp.sendMail({
         from: process.env.SMTP_USER || process.env.SMTP_EMAIL,
         to: u.email,
-        subject: 'Apni Vidya sign-in',
-        text: 'Your code is ' + code + '. It expires in five minutes. Do not share it.',
+        subject: verifying ? 'Verify your Apni Vidya email' : 'Apni Vidya sign-in',
+        text: 'Your ' + (verifying ? 'email verification' : 'sign-in') + ' code is ' + code + '. It expires in five minutes. Do not share it.',
       });
-    ok();
+    } catch {
+      await db.query('DELETE FROM av_login_codes WHERE user_id=$1 AND digest=$2', [u.id, digest]);
+      console.error('[auth] Email code delivery failed');
+      return res.status(503).json({ error: 'Email delivery is unavailable. Try again later.' });
+    }
+    return verifying ? res.json({ message: 'Check your email for a verification code.' }) : ok();
   } catch (e) {
     next(e);
   }
 }
-async function consume(u, otp) {
-  if (!u.email || u.verified_email !== u.email) return false;
+async function consume(u, otp, purpose = 'login') {
+  if (!u.email || (purpose === 'login' && u.verified_email !== u.email)) return false;
   const row = (
     await db.query(
-      `UPDATE av_login_codes SET attempts=attempts+1 WHERE user_id=$1 AND institute_id=$2 AND email=$3 AND expires>now() AND attempts<5 RETURNING digest`,
-      [u.id, u.institute_id, u.email],
+      `UPDATE av_login_codes SET attempts=attempts+1 WHERE user_id=$1 AND institute_id=$2 AND email=$3 AND purpose=$4 AND expires>now() AND attempts<5 RETURNING digest`,
+      [u.id, u.institute_id, u.email, purpose],
     )
   ).rows[0];
   return (

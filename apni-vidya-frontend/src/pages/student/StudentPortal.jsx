@@ -139,7 +139,7 @@ export function StudentPortal() {
       home || (parent && view === 'leaderboard')
         ? GET(parent ? '/dashboard/parent' : '/dashboard/student')
         : null,
-      !parent && ['home', 'tests'].includes(view) ? GET('/tests/student/mine') : [],
+      !parent && user.online_enabled !== false && ['home', 'tests'].includes(view) ? GET('/tests/student/mine') : [],
       view === 'announcements' ? GET('/announcements/feed') : [],
       view === 'profile' ? GET('/students/me') : null,
       !parent && view === 'leaderboard' ? GET('/leaderboard/mine') : null,
@@ -167,7 +167,7 @@ export function StudentPortal() {
     return () => {
       current = false;
     };
-  }, [user, view]);
+  }, [user, view, parent]);
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (!profileForm.full_name.trim()) {
@@ -592,7 +592,10 @@ export function StudentPortal() {
           }[view]
         }
       </h1>
-      {view === 'home' && !parent && (
+      {!parent && user.online_enabled === false && ['home','tests'].includes(view) && (
+        <p className="card" role="status">Online tests are temporarily unavailable. Please contact your institute.</p>
+      )}
+      {view === 'home' && !parent && user.online_enabled !== false && (
         <section className="card">
           <header>
             <h2>Open and upcoming tests</h2>
@@ -633,7 +636,7 @@ export function StudentPortal() {
         ) : (
           <p>Ask the institute to link your child to this account.</p>
         ))}
-      {view === 'tests' && renderTests()}
+      {view === 'tests' && user.online_enabled !== false && renderTests()}
       {view === 'announcements' && renderAnnouncements()}
       {view === 'profile' && renderProfile()}
       {view === 'leaderboard' && !parent && (
@@ -645,7 +648,7 @@ export function StudentPortal() {
           loading={false}
         />
       )}
-      {['home', 'tests', 'progress'].includes(view) && <Published />}
+      {user.omr_enabled !== false && ['home', 'tests', 'progress'].includes(view) && <Published />}
     </main>
   );
 }

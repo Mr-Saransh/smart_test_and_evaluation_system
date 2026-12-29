@@ -32,7 +32,7 @@ export function Signup() {
       setError('Please enter a valid email address');
       return;
     }
-    if (form.phone.length !== 10) {
+    if (!/^[6-9]\d{9}$/.test(form.phone)) {
       setError('Enter a valid 10-digit mobile number');
       return;
     }
@@ -125,11 +125,11 @@ export function Signup() {
 
               <div className="auth-card-header">
                 <h2 className="h2">Create institute account</h2>
-                <p className="muted">Get 7 days of unlimited batches & students (₹80/student/mo thereafter)</p>
+                <p className="muted">Your 7-day trial starts when you create your institute (₹80/student/mo thereafter)</p>
               </div>
 
               <form onSubmit={handleSubmit} className="auth-form">
-                {error && <div className="auth-error">{error}</div>}
+                {error && <div role="alert" className="auth-error">{error}</div>}
 
                 <div className="field">
                   <label htmlFor="signup-name">Full Name <span style={{ color: 'var(--color-error, #ef4444)' }}>*</span></label>
@@ -160,8 +160,8 @@ export function Signup() {
                       className="inp"
                       type="tel"
                       value={form.phone}
-                      onChange={(e) => setForm(prev => ({ ...prev, phone: e.target.value.replace(/\D/g, '').slice(0, 10) }))}
-                      placeholder="10-digit mobile number"
+                      onChange={(e) => setForm(prev => ({ ...prev, phone: e.target.value.replace(/\D/g, '').replace(/^(?:91|0)(?=[6-9]\d{9}$)/, '') }))}
+                      placeholder="10-digit mobile number" required inputMode="numeric"
                       autoComplete="tel"
                     />
                   </div>

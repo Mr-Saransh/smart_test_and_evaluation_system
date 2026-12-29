@@ -65,10 +65,12 @@ describe('auth protection', () => {
   });
 
   test('login accepts email or phone formats', async () => {
+    jest.spyOn(db, 'query').mockResolvedValueOnce({ rows: [] });
     const res = await request(app)
       .post('/api/auth/login')
       .send({ phone: 'admin@apnividya.demo', password: 'wrongpassword' });
     expect(res.status).toBe(401);
     expect(res.body.error).toBe('Invalid email/phone or password');
+    jest.restoreAllMocks();
   });
 });

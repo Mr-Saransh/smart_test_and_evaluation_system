@@ -1,11 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { GET, onAuthExpired } from '../utils/api';
+import { GET, onAuthExpired, sessionToken, storeToken } from '../utils/api';
 
 const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('av2_token') || null);
+  const [token, setToken] = useState(sessionToken);
   const [loading, setLoading] = useState(true);
   const [institute, setInstitute] = useState(null);
 
@@ -32,14 +32,31 @@ export function AuthProvider({ children }) {
     return unsub;
   }, []);
 
-  const login = (newUser, newToken) => {
-    localStorage.setItem('av2_token', newToken);
+  useEffect(() => {
+    function syncSession(event) {
+      if (event.storageArea !== localStorage || (event.key && event.key !== 'av2_token')) return;
+      const stored = sessionToken();
+      if (stored !== token) {
+        setLoading(Boolean(stored));
+        setFailure(false);
+        setUser(null);
+        setInstitute(null);
+        setToken(stored);
+      }
+    }
+    window.addEventListener('storage', syncSession);
+    return () => window.removeEventListener('storage', syncSession);
+  }, [token]);
+
+  const login = (newUser, newToken, remember = true) => {
+    storeToken(newToken, remember);
+    if (newToken !== token) setInstitute(null);
     setLoading(newToken!==token);setFailure(false);setToken(newToken);
     setUser(newUser);
   };
 
   const logout = () => {
-    localStorage.removeItem('av2_token');
+    storeToken(null);
     setFailure(false);setToken(null);
     setUser(null);
     setInstitute(null);

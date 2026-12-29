@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { POST } from '../../utils/api';
 import { BrandMark, ArrowRightIcon, ShieldIcon } from '../../components/common/Icons';
 import { validatePassword, passwordStrength } from '../../utils/helpers';
@@ -7,7 +7,8 @@ import edtechBg from '../../assets/edtech_auth_bg.jpg';
 import './Auth.css';
 
 export function ResetPassword() {
-  const [form, setForm] = useState({ phone: '', otp: '', new_password: '' });
+  const { state } = useLocation();
+  const [form, setForm] = useState({ email: state?.email || '', otp: '', new_password: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -15,9 +16,7 @@ export function ResetPassword() {
 
   const set = (k) => (e) => setForm(prev => ({
     ...prev,
-    [k]: k === 'phone'
-      ? e.target.value.replace(/\D/g, '').slice(0, 10)
-      : k === 'otp'
+    [k]: k === 'otp'
       ? e.target.value.replace(/\D/g, '').slice(0, 6)
       : e.target.value
   }));
@@ -27,7 +26,7 @@ export function ResetPassword() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.phone || !form.otp || !form.new_password) {
+    if (!form.email.trim() || form.otp.length !== 6 || !form.new_password) {
       setError('All fields are required');
       return;
     }
@@ -66,13 +65,13 @@ export function ResetPassword() {
           <div className="auth-hero">
             <h2>Set your new password.</h2>
             <p>
-              Enter the 6-digit verification code sent to your registered phone along with your new password to regain access.
+              Enter the six-digit reset code from your email and choose a new password.
             </p>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, opacity: 0.9, fontSize: 13 }}>
             <ShieldIcon size={16} color="#a5b4fc" />
-            <span>Encrypted Credential Update & Immediate Sync</span>
+            <span>A password reset signs you out on all devices</span>
           </div>
         </div>
 
@@ -116,25 +115,19 @@ export function ResetPassword() {
                 <>
                   <div className="auth-card-header">
                     <h2 className="h2">Reset Password</h2>
-                    <p className="muted">Enter your verification code and choose a new password</p>
+                    <p className="muted">Enter the code from your email within 10 minutes.</p>
                   </div>
                   <form onSubmit={handleSubmit} className="auth-form">
-                    {error && <div className="auth-error">{error}</div>}
+                    {error && <div role="alert" className="auth-error">{error}</div>}
                     <div className="field">
-                      <label htmlFor="reset-phone">Phone Number</label>
-                      <input
-                        id="reset-phone"
-                        className="inp"
-                        type="tel"
-                        value={form.phone}
-                        onChange={set('phone')}
-                        placeholder="Registered phone number"
-                      />
+                      <label htmlFor="reset-email">Email address</label>
+                      <input id="reset-email" className="inp" type="email" required
+                        value={form.email} autoComplete="email" onChange={set('email')} />
                     </div>
                     <div className="field">
                       <label htmlFor="reset-otp">6-Digit Code</label>
                       <input
-                        id="reset-otp"
+                        id="reset-otp" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}"
                         className="inp"
                         type="text"
                         value={form.otp}
@@ -172,7 +165,7 @@ export function ResetPassword() {
                     </button>
                   </form>
                   <div className="auth-footer">
-                    <Link to="/login">Back to Sign In</Link>
+                    <Link to="/forgot-password">Request a new code</Link> &middot; <Link to="/login">Back to Sign In</Link>
                   </div>
                 </>
               )}

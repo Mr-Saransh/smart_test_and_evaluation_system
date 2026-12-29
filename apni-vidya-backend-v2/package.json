@@ -7,6 +7,8 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "migrate": "node migrations/migrate.js",
+    "migrate:auth": "node migrations/migrate.js --auth-only",
+    "test:auth": "node --test tests/auth.integration.cjs",
     "seed": "node scripts/seed_demo.js",
     "test": "jest --runInBand"
   },
@@ -33,6 +35,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.3.15",
     "jest": "^30.4.2",
     "nodemon": "^3.0.2",
     "supertest": "^7.2.2"

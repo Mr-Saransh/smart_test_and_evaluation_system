@@ -19,8 +19,33 @@ Ab `merge_and_run.sh` woh sab ek command mein kar deta hai.
    - `JWT_SECRET=` — koi bhi random 32+ character string (ye command chala
      ke bana sakte ho: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`)
 
-   Baaki sab (SMS/WhatsApp/Razorpay) optional hai — khaali chhod do, wo
-   console-log/mock mode mein chalega jab tak actual provider keys na daalo.
+   Email OTP aur password recovery ke liye `SMTP_EMAIL` aur
+   `SMTP_APP_PASSWORD` set karo. Existing `SMTP_USER` aur `SMTP_PASS`
+   bhi supported hain. Phone number se password login hota hai. OTP
+   sirf email par aata hai. SMS provider ki zaroorat nahi hai.
+
+## Authentication deployment
+
+Run `npm test` and `npm run test:auth` in `apni-vidya-backend-v2` with
+development dependencies installed. The authentication integration suite
+uses disposable PostgreSQL data and a test mailbox.
+
+For a database already at migration 017, `npm run migrate:auth` applies
+only 018 and 023. Run it before deploying the new API. It assigns permanent
+user IDs and institute codes and adds email recovery and session revocation.
+For a fresh database or a full exam release, `npm run migrate` applies the
+entire schema, including 019 through 022. The merge script below runs the
+**full** migration command.
+
+Deploy the backend and frontend together. The merged build uses `/api`.
+For a separate frontend deployment, point `VITE_API_URL` at the matching
+API including its `/api` path. Set `FRONTEND_URL` to the public frontend
+origin and `NODE_ENV=production` on the backend.
+
+The seven-day trial begins when an administrator creates the institute.
+After password sign-in, open Account to verify the email for institute
+OTP login. Reset codes expire after ten minutes and sign-in codes after
+five. Accounts without email need administrator assistance for recovery.
 
 ## Har baar chalane ke liye (ek hi command)
 
@@ -39,21 +64,6 @@ Terminal mein jo bhi port dikhega (default `http://localhost:3000`) — wahi
 browser mein kholo. Ab UI aur API dono **ussi ek URL** se serve ho rahe hain,
 isliye "backend se connected nahi" wala issue nahi aayega — koi separate
 frontend server, koi cross-port/CORS mismatch nahi.
-
-## Important — sandbox limitation (transparency)
-
-Maine ye script yahan ke sandbox mein khud run/test nahi kar paya, kyunki mera
-build tool (Vite ka `rolldown`) yahan ek missing native binding maang raha
-hai jise download karne ke liye internet chahiye, aur is sandbox mein network
-disabled hai (`npm has a bug related to optional dependencies` — well-known
-npm issue #4828). Aapke normal machine par (jahan `npm install` internet ke
-saath chal sakta hai) ye cleanly chalega. Agar phir bhi wahi error aaye,
-solution wahi hai jo error khud bataata hai:
-```bash
-cd apni-vidya-frontend
-rm -rf node_modules package-lock.json
-npm install
-```
 
 ## Roz-roz development ke liye (optional, merge ke bina)
 

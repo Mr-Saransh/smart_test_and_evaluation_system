@@ -6,18 +6,18 @@ import edtechBg from '../../assets/edtech_auth_bg.jpg';
 import './Auth.css';
 
 export function ForgotPassword() {
-  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!phone) { setError('Please enter your phone number'); return; }
+    if (loading) return;
     setLoading(true);
     setError('');
     try {
-      await POST('/auth/forgot', { phone });
+      await POST('/auth/forgot', { email: email.trim() });
       setSent(true);
     } catch (err) {
       setError(err.message || 'Failed to send reset code');
@@ -47,14 +47,13 @@ export function ForgotPassword() {
           <div className="auth-hero">
             <h2>Reset your password securely.</h2>
             <p>
-              We will send a 6-digit verification code to your registered mobile number
-              to verify your identity and restore instant access.
+              Use the email address on your account to request a six-digit reset code.
             </p>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, opacity: 0.9, fontSize: 13 }}>
             <ShieldIcon size={16} color="#a5b4fc" />
-            <span>2-Factor SMS Verification & Account Protection</span>
+            <span>Reset codes expire after 10 minutes</span>
           </div>
         </div>
 
@@ -89,14 +88,16 @@ export function ForgotPassword() {
                   }}>
                     ✓
                   </div>
-                  <h2 className="h2" style={{ marginBottom: 8 }}>OTP Code Sent</h2>
+                  <h2 className="h2" style={{ marginBottom: 8 }}>Check your email</h2>
                   <p className="muted" style={{ marginBottom: 24 }}>
-                    If the number is registered, a reset code has been sent via SMS. It expires in 10 minutes.
+                    If this email matches an active account, look for a six-digit code in your inbox or spam folder. It expires in 10 minutes.
                   </p>
-                  <Link to="/reset-password" className="auth-submit-btn" style={{ textDecoration: 'none', justifyContent: 'center' }}>
+                  <Link to="/reset-password" state={{ email: email.trim() }} className="auth-submit-btn" style={{ textDecoration: 'none', justifyContent: 'center' }}>
                     Enter Reset Code <ArrowRightIcon size={16} />
                   </Link>
                   <div className="auth-footer" style={{ marginTop: 20 }}>
+                    <button className="btn bs" type="button" onClick={() => setSent(false)}>Try another email or resend</button>
+                    <p>Wait a minute before requesting another code.</p>
                     <Link to="/login">Back to Sign In</Link>
                   </div>
                 </div>
@@ -104,21 +105,15 @@ export function ForgotPassword() {
                 <>
                   <div className="auth-card-header">
                     <h2 className="h2">Forgot Password</h2>
-                    <p className="muted">Enter your registered phone number to receive a reset code</p>
+                    <p className="muted">Enter your account email. If you have no email on file, contact your institute administrator.</p>
                   </div>
                   <form onSubmit={handleSubmit} className="auth-form">
-                    {error && <div className="auth-error">{error}</div>}
+                    {error && <div role="alert" className="auth-error">{error}</div>}
                     <div className="field">
-                      <label htmlFor="forgot-phone">Registered Phone Number</label>
-                      <input
-                        id="forgot-phone"
-                        className="inp"
-                        type="tel"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                        placeholder="e.g. 9876543210"
-                        autoComplete="tel"
-                      />
+                      <label htmlFor="forgot-email">Email address</label>
+                      <input id="forgot-email" className="inp" type="email" required
+                        value={email} disabled={loading} autoComplete="email"
+                        onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
                     </div>
                     <button type="submit" className="auth-submit-btn" disabled={loading} style={{ marginTop: 8 }}>
                       {loading ? 'Sending Code...' : 'Send Reset Code'}

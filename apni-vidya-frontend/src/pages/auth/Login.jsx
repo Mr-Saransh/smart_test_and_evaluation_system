@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { ROLE_HOME } from '../../utils/constants';
 import { POST } from '../../utils/api';
 import { BrandMark, ArrowRightIcon, ShieldIcon, UsersIcon } from '../../components/common/Icons';
 import edtechBg from '../../assets/edtech_auth_bg.jpg';
@@ -17,15 +18,43 @@ export function Login() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [method,methodSet]=useState('account'),[institute_code,codeSet]=useState(''),[notice,say]=useState('')
-  const identity={public_id:identifier,institute_code}
-  async function requestCode(){
-    try{say((await POST('/auth/login/otp',identity)).message)}catch(e){setError(e.message)}
+  const [method, setMethod] = useState('account');
+  const [instituteCode, setInstituteCode] = useState('');
+  const [notice, setNotice] = useState('');
+  const [sending, setSending] = useState(false);
+  const isOtp = method === 'otp';
+  const isAccount = method === 'account';
+  const identity = { public_id: identifier.trim(), institute_code: instituteCode.trim() };
+  const validId = /^AVB\d{3,19}$/.test(identity.institute_code) && /^\d{6}$/.test(identity.public_id);
+
+  function clearFeedback() {
+    setNotice('');
+    setError('');
+    if (isOtp) setPassword('');
+  }
+
+  async function requestCode() {
+    if (sending || loading) return;
+    clearFeedback();
+    if (!validId) {
+      setError('Enter your institute code and six-digit user ID first.');
+      return;
+    }
+    setSending(true);
+    try {
+      const result = await POST('/auth/login/otp', identity);
+      setNotice(result.message);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSending(false);
+    }
   }
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    if (!identifier || !password) {
+    if (sending || loading) return;
+    if (!identifier.trim() || !password || (!isAccount && !validId)) {
       setError('Complete all sign-in fields');
       return;
     }
@@ -34,8 +63,9 @@ export function Login() {
     setError('');
 
     try {
-      const res = await POST('/auth/login',method==='account'?{identifier,password}:{...identity,[method]:password});
-      login(res.user, res.token);
+      const credentials = isAccount ? { identifier: identifier.trim(), password } : { ...identity, [method]: password };
+      const res = await POST('/auth/login', credentials);
+      login(res.user, res.token, remember);
 
       if (res.user.must_reset_password) {
         navigate('/change-password', { replace: true });
@@ -47,17 +77,7 @@ export function Login() {
         return;
       }
 
-      const rolePaths = {
-        institute_admin: '/admin',
-        teacher: '/teacher',
-        student: '/student',
-        parent: '/parent',
-        super_admin: '/superadmin'
-      };
-
-      const from = location.state?.from?.pathname && location.state.from.pathname !== '/'
-        ? location.state.from.pathname
-        : rolePaths[res.user.role] || '/';
+      const from = location.state?.from?.pathname || ROLE_HOME[res.user.role] || '/';
 
       navigate(from, { replace: true });
     } catch (err) {
@@ -137,13 +157,34 @@ export function Login() {
               </div>
 
               <form onSubmit={handleLogin} className="auth-form">
-                {error && <div className="auth-error">{error}</div>}
+                {error && <div className="auth-error" role="alert">{error}</div>}
 
                 <div className="field">
-                  <select aria-label="Sign-in method" className="sel" style={{width:'100%',marginBottom:12}} value={method} onChange={e=>{methodSet(e.target.value);setIdentifier('');setPassword('');say('');setError('')}}>
-<option value="account">Email or phone</option><option value="password">Institute ID and password</option><option value="otp">Institute ID and email OTP</option></select>
-{method!=='account'&&<label>Institute code<input className="inp" required value={institute_code} onChange={e=>codeSet(e.target.value.trim().toUpperCase())}/></label>}
-<label htmlFor="login-identifier">{method==='account'?'Email or phone':'Six-digit user ID'}</label>
+                  <label htmlFor="login-method">Sign-in method</label>
+                  <select id="login-method" className="inp" value={method} disabled={sending || loading}
+                    onChange={e => {
+                      setMethod(e.target.value);
+                      setIdentifier('');
+                      setPassword('');
+                      setShowPassword(false);
+                      clearFeedback();
+                    }}>
+                    <option value="account">Email or phone and password</option>
+                    <option value="password">Institute ID and password</option>
+                    <option value="otp">Institute ID and email OTP</option>
+                  </select>
+                </div>
+                {!isAccount && (
+                  <div className="field">
+                    <label htmlFor="login-institute">Institute code</label>
+                    <input id="login-institute" className="inp" required placeholder="AVB001"
+                      pattern="AVB[0-9]{3,19}" maxLength={22} title="AVB followed by at least three digits"
+                      disabled={sending || loading} value={instituteCode} autoComplete="off"
+                      onChange={e => { setInstituteCode(e.target.value.trim().toUpperCase()); clearFeedback(); }} />
+                  </div>
+                )}
+                <div className="field">
+                  <label htmlFor="login-identifier">{isAccount ? 'Email or phone' : 'Six-digit user ID'}</label>
                   <div className="auth-input-wrapper">
                     <div className="auth-input-icon">
                       <UsersIcon size={18} color="#64748b" />
@@ -153,16 +194,29 @@ export function Login() {
                       className="inp"
                       type="text"
                       value={identifier}
-                      onChange={(e) => setIdentifier(e.target.value)}
-                      placeholder={method==='account'?'Email or phone':'000125'} inputMode={method==='account'?'text':'numeric'} pattern={method==='account'?undefined:'[0-9]{6}'}
+                      required disabled={sending || loading}
+                      onChange={e => {
+                        setIdentifier(isAccount ? e.target.value : e.target.value.replace(/\D/g, '').slice(0, 6));
+                        clearFeedback();
+                      }}
+                      placeholder={isAccount ? 'Email or phone' : '000125'}
+                      inputMode={isAccount ? 'text' : 'numeric'}
+                      pattern={isAccount ? undefined : '[0-9]{6}'}
                       autoComplete="username"
                     />
                   </div>
                 </div>
 
                 <div className="field">
-                  {method==='otp'&&<><button className="btn bs" type="button" onClick={requestCode}>Send code</button><p>{notice}</p></>}
-<label htmlFor="login-password">{method==='otp'?'Email code':'Password'}</label>
+                  {isOtp && (
+                    <>
+                      <button className="btn bs" type="button" disabled={sending || loading} onClick={requestCode}>
+                        {sending ? 'Requesting code...' : notice ? 'Resend email code' : 'Send email code'}
+                      </button>
+                      <p className="auth-code-note" role="status">{notice || 'Requires an email verified under Account.'}</p>
+                    </>
+                  )}
+                  <label htmlFor="login-password">{isOtp ? 'Six-digit email code' : 'Password'}</label>
                   <div className="auth-input-wrapper">
                     <div className="auth-input-icon">
                       <ShieldIcon size={18} color="#64748b" />
@@ -170,25 +224,30 @@ export function Login() {
                     <input
                       id="login-password"
                       className="inp"
-                      type={showPassword ? 'text' : 'password'}
+                      key={method}
+                      type={isOtp || showPassword ? 'text' : 'password'}
+                      required disabled={sending || loading}
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      autoComplete="current-password"
+                      onChange={e => setPassword(isOtp ? e.target.value.replace(/\D/g, '') : e.target.value)}
+                      inputMode={isOtp ? 'numeric' : undefined}
+                      pattern={isOtp ? '[0-9]{6}' : undefined}
+                      maxLength={isOtp ? 6 : 128}
+                      placeholder={isOtp ? 'Enter code' : 'Enter password'}
+                      autoComplete={isOtp ? 'one-time-code' : 'current-password'}
                       style={{ paddingRight: 44 }}
                     />
-                    <button
+                    {!isOtp && <button
                       type="button"
                       className="auth-eye-btn"
                       onClick={() => setShowPassword(!showPassword)}
                       title={showPassword ? 'Hide password' : 'Show password'}
                     >
                       {showPassword ? '👁️' : '👁️‍🗨️'}
-                    </button>
+                    </button>}
                   </div>
                 </div>
 
-                <div className="fxb" style={{ marginBottom: 20, marginTop: -4 }}>
+                <div className="fxb auth-options" style={{ marginBottom: 20, marginTop: -4 }}>
                   <label className="checkbox-row" style={{ cursor: 'pointer' }}>
                     <input
                       type="checkbox"
@@ -203,7 +262,7 @@ export function Login() {
                 <button
                   type="submit"
                   className="auth-submit-btn"
-                  disabled={loading}
+                  disabled={loading || sending}
                 >
                   {loading ? 'Signing in...' : 'Sign In'}
                   {!loading && <ArrowRightIcon size={16} />}

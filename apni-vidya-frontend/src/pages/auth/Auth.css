@@ -343,6 +343,10 @@
   transition: all 0.2s ease;
 }
 
+.auth-form .field > .inp { padding-left: 14px; }
+.auth-options { flex-wrap: wrap; gap: 8px; }
+.auth-code-note { margin: 8px 0 14px; color: #475569; font-size: 13px; line-height: 1.5; }
+
 .auth-form .inp:focus {
   border-color: #4f46e5;
   box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.15);
@@ -464,6 +468,8 @@
    RESPONSIVE — MOBILE SPECIFIC
    ═══════════════════════════════════════════════ */
 @media (max-width: 768px) {
+  .auth-form .inp { font-size: 16px; }
+  .auth-card-container, .auth-right { min-width: 0; }
   .auth-container {
     height: 100vh;
     height: 100dvh;

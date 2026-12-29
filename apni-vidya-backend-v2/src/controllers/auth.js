@@ -3,10 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const db = require('../config/db');
-const { resolveProvider } = require('../services/smsProviders');
-
-const OTP_TTL_MIN = 10;
-const OTP_MAX_ATTEMPTS = 5;
+const { getTransporter } = require('../services/email');
 
 function validatePassword(password) {
   if (!password || password.length < 8) return false;
@@ -17,13 +14,9 @@ function validatePassword(password) {
   return hasUpper && hasLower && hasNum && hasSpecial;
 }
 
-function genOtp() {
-  return String(crypto.randomInt(100000, 1000000)); // 6 digits, no leading-zero ambiguity
-}
-
 function generateToken(user) {
   return jwt.sign(
-    { id: user.id, role: user.role, phone: user.phone, institute_code: user.institute_code },
+    { id: user.id, role: user.role, phone: user.phone, institute_code: user.institute_code, version: user.session_version ?? 0 },
     process.env.JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
@@ -60,6 +53,9 @@ async function signup(req, res, next) {
     const salt = await bcrypt.genSalt(10);
     const password_hash = await bcrypt.hash(password, salt);
 
+    const existing = await db.query('SELECT 1 FROM users WHERE lower(email) = $1 LIMIT 1', [cleanEmail]);
+    if (existing.rowCount) return res.status(409).json({ error: 'This email is already in use. Sign in or reset your password.' });
+
     const result = await db.query(
       `INSERT INTO users (phone, email, password_hash, role, full_name)
        VALUES ($1, $2, $3, $4, $5)
@@ -72,57 +68,62 @@ async function signup(req, res, next) {
 
     res.status(201).json({ user, token });
   } catch (err) {
+    if (err.code === '23505' && err.constraint === 'users_email_key') {
+      return res.status(409).json({ error: 'This email is already in use. Sign in or reset your password.' });
+    }
     next(err);
   }
 }
 
 async function login(req, res, next) {
   try {
-    let raw = req.body.identifier || req.body.phone || req.body.email || '';
-    let identifier = String(raw).trim();
-    const { password } = req.body;
+    const { public_id, password, otp } = req.body;
+    const invalid = () => res.status(401).json({
+      error: !public_id ? 'Invalid email/phone or password' :
+        otp ? 'Check your institute code and user ID. The email code may be incorrect or expired.' : 'Invalid institute code, user ID or password.',
+    });
 
-    if (!req.body.public_id && (!identifier || !password)) {
-      return res.status(400).json({ error: 'Email or mobile number, and password are required' });
+    let user;
+    if (public_id) {
+      user = await identity.lookup(req.body);
+      if (!user) return invalid();
+      const valid = otp ? await identity.consume(user, otp) : await bcrypt.compare(password, user.password_hash);
+      if (!valid) return invalid();
+    } else {
+      let identifier = (req.body.identifier || req.body.phone || req.body.email).trim().toLowerCase();
+      if (['admin', 'superadmin'].includes(identifier)) identifier = 'admin@apnividya.com';
+      const byEmail = identifier.includes('@');
+      const number = identifier.replace(/[ ()-]/g, '');
+      if (!byEmail && !/^(?:\+?91|0)?\d{10}$/.test(number)) return invalid();
+      const phone = number.slice(-10);
+      const { rows } = byEmail
+        ? await db.query('SELECT * FROM users WHERE lower(email)=$1 AND is_active LIMIT 2', [identifier])
+        : await db.query('SELECT * FROM users WHERE phone=ANY($1::varchar[]) AND is_active LIMIT 7',
+          [[phone, '+91'+phone, '91'+phone, '0'+phone, identifier]]);
+      // Family members can share a number. Bound bcrypt work and never pick an arbitrary account.
+      if (rows.length > (byEmail ? 1 : 6)) {
+        return res.status(401).json({ error: 'Use your institute code and six-digit user ID to sign in.' });
+      }
+      const matches = [];
+      for (const candidate of rows) {
+        if (await bcrypt.compare(password, candidate.password_hash)) matches.push(candidate);
+      }
+      if (matches.length > 1) return res.status(401).json({ error: 'Shared phone number. Sign in with your email or institute code and user ID.' });
+      if (!matches.length) return invalid();
+      user = matches[0];
     }
 
-    // Support easy admin identifier shortcuts
-    if (identifier.toLowerCase() === 'admin' || identifier.toLowerCase() === 'superadmin') {
-      identifier = 'admin@apnividya.com';
+    const link = public_id
+      ? { institute_id: user.institute_id, institute_code: user.institute_code, batch_id: user.batch_id }
+      : await identity.membership(user);
+    if (!link && user.role !== 'super_admin') {
+      const owned = user.role === 'institute_admin' &&
+        (await db.query('SELECT FROM institutes WHERE admin_id=$1', [user.id])).rowCount;
+      if (owned || ['student','parent'].includes(user.role)) {
+        return res.status(403).json({ error: 'No active institute. Contact your administrator.' });
+      }
     }
-
-    const normalizedPhone = identifier.includes('@') ? '' : identifier.replace(/\D/g, '').slice(-10);
-
-    const result = req.body.public_id ? { rows:[await identity.lookup(req.body)].filter(Boolean) } : await db.query(
-      `SELECT * FROM users 
-       WHERE LOWER(email) = LOWER($1) 
-          OR phone = $1
-          OR (length($2) = 10 AND phone = $2)
-       ORDER BY CASE WHEN LOWER(email) = LOWER($1) THEN 0 ELSE 1 END
-       LIMIT 1`,
-      [identifier, normalizedPhone]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(401).json({ error: 'Invalid email/phone or password' });
-    }
-
-    const user = result.rows[0];
-    const valid = req.body.otp ? await identity.consume(user,req.body.otp) : await bcrypt.compare(password,user.password_hash);
-    if (!valid) {
-      return res.status(401).json({ error: 'Invalid email/phone or password' });
-    }
-
-    if (!user.is_active) {
-      return res.status(403).json({ error: 'Account is deactivated' });
-    }
-
-    const link=await identity.membership(user,user.institute_code)
-    if(!link && user.role!=='super_admin'){
-      const owned=user.role==='institute_admin'&&(await db.query('SELECT FROM institutes WHERE admin_id=$1',[user.id])).rowCount
-      if(owned||['student','parent'].includes(user.role))return res.status(403).json({error:'No active institute. Contact your administrator.'})
-    }
-    const token = generateToken({...user,...link});
+    const token = generateToken({ ...user, ...link });
     const userPayload = {
       id: user.id,
       phone: user.phone,
@@ -131,9 +132,10 @@ async function login(req, res, next) {
       full_name: user.full_name,
       must_reset_password: Boolean(user.must_reset_password),
       profile_completed: Boolean(user.profile_completed),
+      email_verified: Boolean(user.email && user.email === user.verified_email),
     };
 
-    Object.assign(userPayload,{public_id:user.public_id},link);
+    Object.assign(userPayload, { public_id: user.public_id }, link);
     res.json({
       user: userPayload,
       token,
@@ -146,7 +148,11 @@ async function login(req, res, next) {
 async function me(req, res, next) {
   try {
     const result = await db.query(
-      'SELECT id, public_id, phone, email, role, full_name, created_at, must_reset_password, profile_completed FROM users WHERE id = $1 AND is_active',
+      `SELECT id, public_id, phone, email, role, full_name, created_at, must_reset_password, profile_completed,
+         (email IS NOT NULL AND email IS NOT DISTINCT FROM verified_email) AS email_verified,
+         to_regclass('omr_exams') IS NOT NULL AS omr_enabled,
+         to_regclass('online_attempts') IS NOT NULL AND to_regclass('omr_exams') IS NOT NULL AS online_enabled
+       FROM users WHERE id = $1 AND is_active`,
       [req.user.id]
     );
     if (result.rows.length === 0) {
@@ -157,9 +163,9 @@ async function me(req, res, next) {
     user.must_reset_password = Boolean(user.must_reset_password);
     user.profile_completed = Boolean(user.profile_completed);
 
-    const link = await identity.membership(user,req.user.institute_code);
-    if(req.user.institute_code && !link)return res.status(401).json({error:'Institute access expired'});
-    Object.assign(user,link);
+    // authenticate already checked membership for institute-scoped sessions.
+    const { institute_id, institute_code, batch_id } = req.user;
+    Object.assign(user, institute_code ? { institute_id, institute_code, batch_id } : await identity.membership(user));
     res.json(user);
   } catch (err) {
     next(err);
@@ -173,7 +179,7 @@ async function changePassword(req, res, next) {
       return res.status(400).json({ error: 'new_password must be at least 8 characters and include uppercase, lowercase, number, and special character.' });
     }
 
-    const result = await db.query('SELECT * FROM users WHERE id = $1', [req.user.id]);
+    const result = await db.query('SELECT * FROM users WHERE id = $1 AND is_active', [req.user.id]);
     if (result.rows.length === 0) return res.status(404).json({ error: 'User not found' });
     const user = result.rows[0];
 
@@ -185,89 +191,76 @@ async function changePassword(req, res, next) {
 
     const salt = await bcrypt.genSalt(10);
     const hash = await bcrypt.hash(new_password, salt);
-    await db.query(
-      'UPDATE users SET password_hash = $1, must_reset_password = false, updated_at = now() WHERE id = $2',
-      [hash, req.user.id]
+    const changed = await db.query(
+      `UPDATE users SET password_hash=$1, must_reset_password=false, updated_at=now()
+       WHERE id=$2 AND is_active AND session_version=$3 RETURNING session_version`,
+      [hash, user.id, req.user.version ?? 0]
     );
-
-    res.json({ message: 'Password updated' });
-  } catch (err) {
-    next(err);
-  }
-}
-
-// Step 1 of reset: issue an OTP. Responds the same whether or not the phone is
-// registered, so the endpoint can't be used to enumerate accounts.
-async function forgotPassword(req, res, next) {
-  try {
-    const { phone } = req.body;
-    const generic = { message: 'If that number is registered, a reset code has been sent.' };
-
-    const result = await db.query(
-      'SELECT id FROM users WHERE phone = $1 AND is_active = true',
-      [phone]
-    );
-    if (result.rows.length !== 1) return res.json(generic);
-
-    if(resolveProvider('sms').name==='console')return res.status(503).json({error:'SMS recovery is not configured. Contact your administrator.'});
-    const otp = genOtp();
-    const otpHash = await bcrypt.hash(otp, await bcrypt.genSalt(10));
-    const expiresAt = new Date(Date.now() + OTP_TTL_MIN * 60 * 1000);
-
-    // Invalidate any prior outstanding codes for this number.
-    await db.query('UPDATE password_resets SET consumed = true WHERE phone = $1 AND consumed = false', [phone]);
-    await db.query(
-      'INSERT INTO password_resets (phone, otp_hash, expires_at) VALUES ($1, $2, $3)',
-      [phone, otpHash, expiresAt]
-    );
-
-    const body = `Your Apni Vidya password reset code is ${otp}. It expires in ${OTP_TTL_MIN} minutes. Do not share it with anyone.`;
-    try {
-      await resolveProvider('sms').send({ to: phone, body, channel: 'sms' });
-    } catch (e) {
-      console.error('[otp] dispatch failed:', e.message); // don't leak to client
-    }
-    return res.json(generic);
+    if (!changed.rowCount) return res.status(401).json({ error: 'Sign in again to change your password.' });
+    res.json({ message: 'Password updated', token: generateToken({ ...req.user, ...changed.rows[0] }) });
   } catch (err) { next(err); }
 }
 
-// Step 2 of reset: verify the OTP and set a new password.
+async function forgotPassword(req, res, next) {
+  try {
+    const smtp = getTransporter();
+    if (!smtp) return res.status(503).json({ error: 'Email recovery is unavailable. Contact your administrator.' });
+    const acknowledge = () => res.json({ message: 'If the email matches an active account, check your inbox for a reset code.' });
+    const { rows } = await db.query(
+      'SELECT id,email FROM users WHERE lower(email)=$1 AND is_active LIMIT 2', [req.body.email]
+    );
+    if (rows.length !== 1) return acknowledge();
+    const { id, email } = rows[0];
+    const code = String(crypto.randomInt(100000, 1000000));
+    const digest = await bcrypt.hash(code, 10);
+    const issued = await db.query(
+      `INSERT INTO av_password_resets(user_id,email,digest,expires)
+       VALUES ($1,$2,$3,now()+interval '10 minutes')
+       ON CONFLICT (user_id) DO UPDATE SET email=excluded.email,digest=excluded.digest,
+         expires=excluded.expires,attempts=0 WHERE av_password_resets.expires <= now()+interval '9 minutes'`,
+      [id, email, digest]
+    );
+    if (!issued.rowCount) return acknowledge();
+    try {
+      await smtp.sendMail({
+        from: process.env.SMTP_USER || process.env.SMTP_EMAIL,
+        to: email,
+        subject: 'Apni Vidya password reset',
+        text: 'Your password reset code is ' + code + '. It expires in 10 minutes. Do not share it with anyone.',
+      });
+    } catch {
+      await db.query('DELETE FROM av_password_resets WHERE user_id=$1 AND digest=$2', [id, digest]);
+      console.error('[auth] Password reset email delivery failed');
+      return res.status(503).json({ error: 'Email delivery is unavailable. Try again later.' });
+    }
+    return acknowledge();
+  } catch (err) { next(err); }
+}
+
 async function resetPassword(req, res, next) {
   try {
-    const { phone, otp, new_password } = req.body;
+    const { email, otp, new_password } = req.body;
     if (!validatePassword(new_password)) {
-      return res.status(400).json({ error: 'new_password must be at least 8 characters and include uppercase, lowercase, number, and special character.' });
+      return res.status(400).json({ error: 'Use at least 8 characters with uppercase, lowercase, number and special character.' });
     }
-
-    const r = await db.query(
-      `SELECT * FROM password_resets
-       WHERE phone = $1 AND consumed = false AND expires_at > now()
-       ORDER BY created_at DESC LIMIT 1`,
-      [phone]
+    const invalid = () => res.status(400).json({ error: 'Invalid or expired code. Request a new one.' });
+    const { rows: [reset] } = await db.query(
+      `UPDATE av_password_resets r SET attempts=attempts+1
+       FROM users u WHERE u.id=r.user_id AND u.is_active AND u.email=r.email AND lower(u.email)=$1
+         AND r.attempts<5 AND r.expires>now()
+       RETURNING r.user_id,r.digest,u.session_version`, [email]
     );
-    if (r.rows.length === 0) {
-      return res.status(400).json({ error: 'Invalid or expired code. Please request a new one.' });
-    }
-    const row = r.rows[0];
-
-    if (row.attempts >= OTP_MAX_ATTEMPTS) {
-      await db.query('UPDATE password_resets SET consumed = true WHERE id = $1', [row.id]);
-      return res.status(429).json({ error: 'Too many attempts. Please request a new code.' });
-    }
-
-    const ok = await bcrypt.compare(otp, row.otp_hash);
-    if (!ok) {
-      await db.query('UPDATE password_resets SET attempts = attempts + 1 WHERE id = $1', [row.id]);
-      return res.status(400).json({ error: 'Incorrect code.' });
-    }
-
-    const hash = await bcrypt.hash(new_password, await bcrypt.genSalt(10));
-    await db.query(
-      'UPDATE users SET password_hash = $1, must_reset_password = false, updated_at = now() WHERE phone = $2 AND is_active AND (SELECT count(*) FROM users WHERE phone=$2 AND is_active)=1',
-      [hash, phone]
+    if (!reset || !(await bcrypt.compare(otp, reset.digest))) return invalid();
+    // Updating the password increments the session version and deletes this code in the same statement.
+    const result = await db.query(
+      `UPDATE users u SET password_hash=$1,must_reset_password=false,updated_at=now()
+       WHERE id=$2 AND session_version=$3 AND is_active AND EXISTS (
+         SELECT FROM av_password_resets r WHERE r.user_id=u.id AND r.email=u.email
+         AND r.digest=$4 AND r.expires>now() FOR UPDATE
+       )`,
+      [await bcrypt.hash(new_password, 10), reset.user_id, reset.session_version, reset.digest]
     );
-    await db.query('UPDATE password_resets SET consumed = true WHERE id = $1', [row.id]);
-
+    if (!result.rowCount) return invalid();
     return res.json({ message: 'Password reset successfully. You can now sign in.' });
   } catch (err) { next(err); }
 }

@@ -48,8 +48,8 @@ async function hasBatchAccess(user, batchId, client = db) {
 }
 
 // Resolve the student row for a logged-in student user.
-async function getStudentForUser(userId, client = db) {
-  const r = await client.query('SELECT * FROM students WHERE user_id = $1', [userId]);
+async function getStudentForUser(userId, client = db, instituteId = null) {
+  const r = await client.query('SELECT * FROM students WHERE user_id=$1 AND ($2::uuid IS NULL OR institute_id=$2)', [userId, instituteId]);
   return r.rows[0] || null;
 }
 

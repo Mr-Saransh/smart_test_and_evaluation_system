@@ -48,7 +48,15 @@ const authLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: true,
-  keyGenerator: (req) => `auth:${ipKey(req)}:${(req.body && (req.body.public_id || req.body.phone || req.body.email || req.body.identifier)) || ''}`,
+  keyGenerator: (req) => {
+    const body = req.body || {};
+    const target = ['/api/auth/forgot', '/api/auth/reset'].includes(req.baseUrl)
+      ? body.email : body.public_id || body.identifier || body.phone || body.email;
+    const raw = typeof target === 'string' ? target.slice(0, 256).trim().toLowerCase() : '';
+    const key = ['admin', 'superadmin'].includes(raw) ? 'admin@apnividya.com'
+      : raw.includes('@') ? raw : raw.replace(/\D/g, '').slice(-10);
+    return `auth:${ipKey(req)}:${key}`;
+  },
   message: { error: 'Too many login attempts, try again later' },
 });
 

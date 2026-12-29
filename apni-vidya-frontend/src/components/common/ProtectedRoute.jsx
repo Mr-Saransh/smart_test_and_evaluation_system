@@ -29,7 +29,7 @@ export function ProtectedRoute({ children, allowedRoles }) {
     return <Navigate to="/change-password" replace />;
   }
 
-  if (user.role === 'student' && !user.profile_completed && location.pathname !== '/setup-profile') {
+  if (user.role === 'student' && !user.profile_completed && !user.must_reset_password && location.pathname !== '/setup-profile') {
     return <Navigate to="/setup-profile" replace />;
   }
 

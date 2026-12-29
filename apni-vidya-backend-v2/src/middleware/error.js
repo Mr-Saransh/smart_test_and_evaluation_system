@@ -1,6 +1,5 @@
 const { ZodError } = require('zod');
 
-const isProduction = () => process.env.NODE_ENV === 'production';
 
 // Central error handler. Maps known error shapes to clean client responses and
 // logs unexpected errors with request context (never the request body, which
@@ -37,7 +36,7 @@ function errorHandler(err, req, res, next) {
     console.error(logStr);
   }
 
-  const message = status >= 500 && isProduction()
+  const message = status >= 500
     ? 'Internal server error'
     : err.message || 'Internal server error';
 

@@ -294,18 +294,7 @@ async function profileSetup(req, res, next) {
       return res.status(400).json({ error: 'Enter a valid 10-digit mobile number' });
     }
 
-    // Check if phone number is already used by another user
-    const existingPhoneUser = await client.query(
-      'SELECT id, full_name, role FROM users WHERE phone = $1 AND id != $2',
-      [cleanPhone, userId]
-    );
-    if (existingPhoneUser.rows.length > 0) {
-      client.release();
-      return res.status(400).json({
-        error: 'This phone is already registered. Please use another mobile number.'
-      });
-    }
-
+    // Migration 012 permits siblings to share a contact number.
     // Standardize Date of Birth if provided
     let formattedDob = null;
     if (date_of_birth) {
@@ -329,8 +318,8 @@ async function profileSetup(req, res, next) {
 
     // Get student record
     const studentRow = await client.query(
-      'SELECT id, institute_id FROM students WHERE user_id = $1',
-      [userId]
+      'SELECT id, institute_id FROM students WHERE user_id=$1 AND ($2::uuid IS NULL OR institute_id=$2)',
+      [userId, req.user.institute_id || null]
     );
 
     if (studentRow.rows.length > 0) {

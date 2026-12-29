@@ -27,6 +27,10 @@ export function AdminLogin() {
 
     try {
       const res = await POST('/auth/login', { identifier, password });
+      if (res.user.role !== 'super_admin') {
+        setError('Use the standard sign-in page for your account.');
+        return;
+      }
       login(res.user, res.token);
       navigate('/superadmin', { replace: true });
     } catch (err) {
@@ -142,7 +146,8 @@ export function AdminLogin() {
             </form>
 
             <div style={{ textAlign: 'center', marginTop: 18, fontSize: 13, color: '#64748b' }}>
-              Standard User?{' '}
+              <a href="/forgot-password" className="auth-link">Forgot password?</a>
+              <br />Standard User?{' '}
               <a href="/login" style={{ color: '#4f46e5', fontWeight: 700, textDecoration: 'none' }}>
                 Go to Public Login
               </a>

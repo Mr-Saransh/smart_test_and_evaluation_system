@@ -61,11 +61,11 @@ async function create(req, res, next) {
   try {
     const { name, address, city, state, pincode } = req.body;
 
-    if (!name) {
-      return res.status(400).json({ error: 'Institute name is required' });
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 255) {
+      return res.status(400).json({ error: 'Enter an institute name of up to 255 characters.' });
     }
 
-    const slug = generateSlug(name);
+    const slug = generateSlug(name.trim());
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     const enrollmentUrl = `${frontendUrl}/enroll/${slug}`;
     const qrCodeData = await QRCode.toDataURL(enrollmentUrl, { width: 400, margin: 2 });
@@ -74,7 +74,7 @@ async function create(req, res, next) {
       `INSERT INTO institutes (admin_id, name, address, city, state, pincode, enrollment_slug, qr_code_data, trial_ends_at, subscription_status, plan_price_per_student)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW() + INTERVAL '7 days', 'trial', 80)
        RETURNING *`,
-      [req.user.id, name, address || null, city || null, state || null, pincode || null, slug, qrCodeData]
+      [req.user.id, name.trim(), address || null, city || null, state || null, pincode || null, slug, qrCodeData]
     );
 
     const inst = result.rows[0];

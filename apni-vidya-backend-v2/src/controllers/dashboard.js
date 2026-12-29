@@ -6,16 +6,17 @@ const { hasInstituteAccess, getStudentForUser, getStudentsForParent } = require(
 // Assemble a full performance snapshot for one student.
 async function buildStudentReport(studentId) {
   const studentRow = await db.query(
-    `SELECT s.*, u.full_name, u.phone, b.name AS batch_name
+    `SELECT s.*, u.full_name, u.phone, b.name AS batch_name, to_regclass('omr_exams') IS NOT NULL AS has_omr
      FROM students s JOIN users u ON s.user_id = u.id
      LEFT JOIN batches b ON s.batch_id = b.id WHERE s.id = $1`,
     [studentId],
   );
   if (studentRow.rows.length === 0) return null;
   const student = studentRow.rows[0];
+  const omr = student.has_omr;
 
   const tests = await db.query(
-    `SELECT t.id test_id,ts.attempt_number,t.exam_type,t.title, t.subject, ts.score, ts.max_marks, ts.rank, ts.submitted_at,
+    `SELECT t.id test_id,ts.attempt_number,${omr ? 't.exam_type' : "'online'"} AS exam_type,t.title, t.subject, ts.score, ts.max_marks, ts.rank, ts.submitted_at,
             ROUND(100.0 * ts.score / NULLIF(ts.max_marks,0), 1) AS percentage
      FROM test_submissions ts JOIN tests t ON ts.test_id = t.id
      WHERE ts.student_id = $1 AND t.is_published ORDER BY ts.submitted_at DESC`,
@@ -29,7 +30,8 @@ async function buildStudentReport(studentId) {
             ts.answers->>q.id::text AS answer, q.correct_index
      FROM test_submissions ts JOIN tests t ON t.id=ts.test_id
      JOIN test_questions tq ON tq.test_id=t.id JOIN questions q ON q.id=tq.question_id
-     WHERE ts.student_id=$1 AND t.is_published AND t.exam_type='online' AND q.type='mcq'
+     WHERE ts.student_id=$1 AND t.is_published AND q.type='mcq'
+     ${omr ? `AND t.exam_type='online'
      UNION ALL
      SELECT coalesce(nullif(o.paper->((item->>'i')::int)->>'topic',''),t.subject),
             CASE substr(scan.responses,ord::int,1)
@@ -39,7 +41,7 @@ async function buildStudentReport(studentId) {
      FROM omr_scans scan JOIN tests t ON t.id=scan.test_id
      JOIN omr_exams o ON o.test_id=t.id JOIN omr_keys k ON k.test_id=t.id AND k.version=o.version
      CROSS JOIN LATERAL jsonb_array_elements(o.mapping->scan.paper_set::text) WITH ORDINALITY AS m(item,ord)
-     WHERE scan.student_id=$1 AND scan.current AND t.is_published AND o.stage='Published'`,
+     WHERE scan.student_id=$1 AND scan.current AND t.is_published AND o.stage='Published'` : ''}`,
     [studentId],
   );
   const topics = Object.create(null);
@@ -66,12 +68,12 @@ async function buildStudentReport(studentId) {
       10
     : 0;
 
-  const { rows: upcoming } = await db.query(
+  const { rows: upcoming } = omr ? await db.query(
     `SELECT t.title,t.subject,o.exam_date::text FROM omr_roster r JOIN omr_exams o ON o.test_id=r.test_id
      JOIN tests t ON t.id=r.test_id WHERE r.student_id=$1 AND o.stage='Ready'
      AND o.exam_date >= CURRENT_DATE ORDER BY o.exam_date`,
     [studentId],
-  );
+  ) : { rows: [] };
   return {
     upcoming,
     student: { id: student.id, name: student.full_name, phone: student.phone, batch: student.batch_name },
@@ -90,7 +92,7 @@ async function buildStudentReport(studentId) {
 // Student dashboard (own report).
 async function studentDashboard(req, res, next) {
   try {
-    const student = await getStudentForUser(req.user.id);
+    const student = await getStudentForUser(req.user.id, db, req.user.institute_id);
     if (!student) return res.status(403).json({ error: 'No student profile' });
     res.json(await buildStudentReport(student.id));
   } catch (err) {
@@ -284,6 +286,10 @@ async function staffDashboard(req, res, next) {
     if (!(await hasInstituteAccess(req.user, institute)))
       return res.status(403).json({ error: 'Institute access denied' });
     const faculty = req.user.role === 'teacher' ? req.user.id : null;
+    // A staged authentication upgrade may precede exam and faculty migrations.
+    const { rows: [features] } = await db.query(
+      "SELECT to_regclass('batch_faculty') IS NOT NULL AS faculty, to_regclass('omr_exams') IS NOT NULL AS omr"
+    );
     const { rows: batches } = await db.query(
       `
       SELECT b.id,b.name,
@@ -296,12 +302,12 @@ async function staffDashboard(req, res, next) {
       LEFT JOIN test_submissions ts ON ts.test_id=t.id
       WHERE b.institute_id=$1 AND b.is_active AND ($2::uuid IS NULL OR EXISTS(
         SELECT FROM teachers f WHERE f.user_id=$2 AND f.institute_id=b.institute_id AND
-        (b.teacher_id=f.id OR EXISTS(SELECT FROM batch_faculty a WHERE a.batch_id=b.id AND a.teacher_id=f.id))))
+        (b.teacher_id=f.id ${features.faculty ? 'OR EXISTS(SELECT FROM batch_faculty a WHERE a.batch_id=b.id AND a.teacher_id=f.id)' : ''})))
       GROUP BY b.id ORDER BY b.name`,
       [institute, faculty],
     );
     const { rows: exams } = await db.query(
-      `
+      features.omr ? `
       SELECT t.id,t.batch_id,t.title,t.subject,t.exam_type,b.name batch,t.start_date,t.end_date,
         o.exam_date::text, o.stage,
         CASE WHEN o.stage IS NOT NULL THEN o.stage
@@ -314,7 +320,14 @@ async function staffDashboard(req, res, next) {
         (SELECT COUNT(*)::int FROM omr_scans WHERE test_id=t.id AND current) scanned
       FROM tests t JOIN batches b ON b.id=t.batch_id LEFT JOIN omr_exams o ON o.test_id=t.id
       WHERE t.institute_id=$1 AND t.batch_id=ANY($2::uuid[])
-      ORDER BY t.created_at DESC`,
+      ORDER BY t.created_at DESC` : `
+      SELECT t.id,t.batch_id,t.title,t.subject,'online' AS exam_type,b.name batch,t.start_date,t.end_date,
+        CASE WHEN t.status='completed' OR t.end_date<NOW() THEN 'Closed'
+             WHEN t.start_date>NOW() THEN 'Scheduled'
+             WHEN t.status='active' THEN 'Open' ELSE 'Draft' END state,
+        (SELECT COUNT(DISTINCT student_id)::int FROM test_submissions WHERE test_id=t.id) participants
+      FROM tests t JOIN batches b ON b.id=t.batch_id
+      WHERE t.institute_id=$1 AND t.batch_id=ANY($2::uuid[]) ORDER BY t.created_at DESC`,
       [institute, batches.map((b) => b.id)],
     );
     res.json({ batches, exams });
