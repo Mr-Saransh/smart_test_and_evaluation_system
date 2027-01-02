@@ -27,7 +27,7 @@ describe('rate-limit keying (shared-NAT fix)', () => {
 
 describe('auth validation schemas', () => {
   test('valid signup passes', () => {
-    const r = signupSchema.safeParse({ phone: '9876543210', email: 'asha@example.com', password: 'secret1', full_name: 'Asha Rao' });
+    const r = signupSchema.safeParse({ phone: '9876543210', email: 'asha@example.com', password: 'SamplePass1!', full_name: 'Asha Rao', consent: true });
     expect(r.success).toBe(true);
   });
   test('rejects bad phone and short password', () => {

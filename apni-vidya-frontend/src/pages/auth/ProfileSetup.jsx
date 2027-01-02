@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { POST } from '../../utils/api';
 import { ROLE_HOME } from '../../utils/constants';
 import { BrandMark, ArrowRightIcon } from '../../components/common/Icons';
-import edtechBg from '../../assets/edtech_auth_bg.jpg';
+import { CircleCheck } from 'lucide-react';
 import './Auth.css';
 import './ProfileSetup.css';
 
@@ -65,15 +65,10 @@ export function ProfileSetup() {
 
   return (
     <div className="auth-container profile-setup-container">
-      <div className="auth-bg-layer" style={{ backgroundImage: `url(${edtechBg})` }} />
-      <div className="auth-bg-tint" />
-      <div className="auth-gradient-orb auth-orb-1" />
-      <div className="auth-gradient-orb auth-orb-2" />
-
       <div className="profile-setup-card">
         {success ? (
           <div className="profile-setup-success">
-            <div className="profile-setup-success-icon">✓</div>
+            <div className="profile-setup-success-icon"><CircleCheck /></div>
             <h2>Profile Complete!</h2>
             <p>Redirecting to your dashboard...</p>
           </div>
@@ -90,7 +85,7 @@ export function ProfileSetup() {
 
             {/* Form Body */}
             <form onSubmit={handleSubmit} className="profile-setup-body">
-              {error && <div className="profile-setup-error">{error}</div>}
+              {error && <div role="alert" className="profile-setup-error">{error}</div>}
 
               {/* Personal Details */}
               <div className="profile-setup-section">

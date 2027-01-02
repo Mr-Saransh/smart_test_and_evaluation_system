@@ -1,0 +1,20 @@
+User-agent: *
+Disallow: /login-admin
+Disallow: /admin
+Disallow: /superadmin
+Disallow: /super-admin
+Disallow: /teacher
+Disallow: /student
+Disallow: /parent
+Disallow: /enroll/
+Disallow: /portfolio/
+Disallow: /play-test/
+Disallow: /leaderboard
+Disallow: /report/
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /change-password
+Disallow: /setup-profile
+Disallow: /api/
+
+Sitemap: https://lms.apnividya.in/sitemap.xml

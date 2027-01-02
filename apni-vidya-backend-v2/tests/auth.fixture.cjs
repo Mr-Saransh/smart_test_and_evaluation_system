@@ -26,6 +26,7 @@ module.exports = async function fixture() {
     ('Existing','institute_admin','existing@example.org','9000000002',$1)`, [hash]);
   await db.query(`INSERT INTO institutes (admin_id,name,enrollment_slug)
     SELECT id,'Existing','existing' FROM users WHERE role='institute_admin'`);
+  await db.query("UPDATE institutes SET city='Agratala',state='Tripura'");
   const upgraded = await migrate(client, authMigrations);
   const mail = { messages: [], enabled: true, fail: false, async sendMail(message) {
     if (this.fail) throw Error('SMTP offline');

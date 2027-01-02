@@ -5,12 +5,12 @@ import { CopyIcon, DownloadIcon } from '../../components/common/Icons';
 
 export function InstituteProfile() {
   const { institute, setInstitute } = useAuth();
-  const [form, setForm] = useState({ name: '', city: '', state: '', address: '', pincode: '' });
+  const [form, setForm] = useState({ name: '', city: '', state: '', address: '', pincode: '', logo_url: '' });
   const [saving, setSaving] = useState(false);
   const [qrLoading, setQrLoading] = useState(false);
 
   useEffect(() => {
-    if (institute) setForm({ name: institute.name || '', city: institute.city || '', state: institute.state || '', address: institute.address || '', pincode: institute.pincode || '' });
+    if (institute) setForm({ name: institute.name || '', city: institute.city || '', state: institute.state || '', address: institute.address || '', pincode: institute.pincode || '', logo_url: institute.logo_url || '' });
   }, [institute]);
 
   const set = (k) => (e) => setForm(prev => ({ ...prev, [k]: e.target.value }));
@@ -65,6 +65,10 @@ export function InstituteProfile() {
             <div className="field"><label>City</label><input className="inp" value={form.city} onChange={set('city')} placeholder="City" /></div>
             <div className="field"><label>State</label><input className="inp" value={form.state} onChange={set('state')} placeholder="State" /></div>
             <div className="field"><label>Pincode</label><input className="inp" value={form.pincode} onChange={set('pincode')} placeholder="6-digit pincode" /></div>
+          </div>
+          <div className="field">
+            <label htmlFor="institute-logo">Public enrollment logo URL</label>
+            <input id="institute-logo" className="inp" type="url" maxLength={500} placeholder="https://example.org/logo.png" value={form.logo_url} onChange={set('logo_url')} />
           </div>
           <div className="field"><label>Full Address</label><textarea className="inp" value={form.address} onChange={set('address')} placeholder="Full address with street name" /></div>
           <button className="btn bp" onClick={save} disabled={saving}>{saving ? 'Saving...' : institute ? 'Update Profile' : 'Create Institute'}</button>

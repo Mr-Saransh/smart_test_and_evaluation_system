@@ -25,9 +25,10 @@ const migrations = [
   require('./021_batch_faculty.js'),
   require('./022_online_attempts.js'),
   require('./023_email_recovery.js'),
+  require('./024_public_forms.js'),
 ];
 
-const authMigrations = migrations.filter(m => ['018_identity', '023_email_recovery'].includes(m.name));
+const authMigrations = migrations.filter(m => ['018_identity', '023_email_recovery', '024_public_forms'].includes(m.name));
 
 async function migrate(client, selected = migrations) {
   await client.query('BEGIN');

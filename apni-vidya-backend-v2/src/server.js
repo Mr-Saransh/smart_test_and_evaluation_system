@@ -34,9 +34,12 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Security response headers (CSP, HSTS, X-Frame-Options, etc.).
-app.use(helmet({contentSecurityPolicy:{directives:{
+app.use(helmet({frameguard:{action:'deny'},contentSecurityPolicy:{directives:{
   "script-src":["'self'","'wasm-unsafe-eval'","https://checkout.razorpay.com"],
-  "worker-src":["'self'","blob:"],"img-src":["'self'","data:","blob:"]
+  "worker-src":["'self'","blob:"], "img-src":["'self'","data:","blob:","https:"],
+  "frame-ancestors":["'none'"], "frame-src":["'self'","blob:","https://*.razorpay.com"],
+  "connect-src":["'self'","blob:","data:","https://*.razorpay.com"],
+  "form-action":["'self'","https://*.razorpay.com"]
 }}}));
 app.use(cors(corsOptions));
 app.use(express.json({ limit: '10mb' }));
@@ -82,6 +85,15 @@ app.use('/api', (req, res) => {
 });
 
 // Serve frontend static files
+const privatePages = [
+  '/admin-portal', '/admin', '/superadmin', '/super-admin', '/teacher', '/student', '/parent',
+  '/enroll', '/portfolio', '/report', '/reset-password', '/forgot-password', '/change-password',
+  '/setup-profile', '/play-test', '/leaderboard',
+];
+app.use(privatePages, (_req, res, next) => {
+  res.set('X-Robots-Tag', 'noindex, nofollow');
+  next();
+});
 app.use(/^\/(?:(?:super-?admin|admin|teacher|student|parent)\/)?(?:uploads|courses|payments|fees|attendance|live-classes|timetable|planner|materials)(?:\/|$)/i, (_req, res) => res.sendStatus(404));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.get('*', (req, res) => {

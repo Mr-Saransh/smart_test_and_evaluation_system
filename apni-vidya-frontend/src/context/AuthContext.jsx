@@ -48,7 +48,7 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('storage', syncSession);
   }, [token]);
 
-  const login = (newUser, newToken, remember = true) => {
+  const login = (newUser, newToken, remember = false) => {
     storeToken(newToken, remember);
     if (newToken !== token) setInstitute(null);
     setLoading(newToken!==token);setFailure(false);setToken(newToken);

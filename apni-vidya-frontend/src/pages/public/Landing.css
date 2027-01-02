@@ -1,18 +1,18 @@
 body:has(.av-home) { margin:0; background:#fff }
 .av-home {
-  --ink:#091c42; --copy:#495e7e; --blue:#095ff5; --line:#dfe7f4;
-  font:500 16px/1.55 'Plus Jakarta Sans Variable',system-ui,sans-serif;
+  --ink:var(--av-ink); --copy:var(--av-copy); --blue:var(--av-blue); --line:var(--av-line);
+  font:500 var(--av-body)/1.55 var(--av-font);
   color:var(--ink); color-scheme:light; background:white
 }
 .av-home *, .av-home *::before, .av-home *::after { box-sizing:border-box }
 .av-home :is(h1,h2,h3,p,dl,dd,figure) { padding:0; margin:0; color:inherit }
-.av-home :is(h1,h2,h3) { font-family:inherit; font-weight:780; line-height:1.13; letter-spacing:-.045em }
-.av-home h2 { font-size:clamp(32px,3.3vw,47px); text-wrap:balance }
+.av-home :is(h1,h2,h3) { font-family:inherit; font-weight:800; line-height:1.13; letter-spacing:-.045em }
+.av-home h2 { font-size:var(--av-display); text-wrap:balance }
 .av-home h3 { font-size:19px; letter-spacing:-.025em; line-height:1.35 }
 .av-home p,.av-home dd { color:var(--copy); line-height:1.7; margin-top:14px }
 .av-home :is(a,button) {
   display:inline-flex; align-items:center; justify-content:center; gap:9px; min-height:44px;
-  color:inherit; text-decoration:none; border:none; background:none; font:inherit; font-weight:680;
+  color:inherit; text-decoration:none; border:none; background:none; font:inherit; font-weight:700;
   padding:0; cursor:pointer; transition:background .18s,color .18s,box-shadow .18s,transform .18s
 }
 .av-home :is(a,button):hover { color:var(--blue) }
@@ -24,14 +24,12 @@ body:has(.av-home) { margin:0; background:#fff }
 .av-bar,.av-row,.av-access,.av-actions,.av-home nav,.av-switch,.av-pages { display:flex; align-items:center }
 .av-bar,.av-row { justify-content:space-between; gap:18px }
 .av-bar { min-height:84px; font-size:15px }
-.av-home .av-brand { font-size:25px; letter-spacing:-.042em; word-spacing:.08em; font-weight:810; white-space:nowrap; gap:10px }
+.av-home .av-brand { font-size:25px; letter-spacing:-.042em; word-spacing:.08em; font-weight:800; white-space:nowrap; gap:10px }
 .av-home nav { gap:clamp(20px,2.8vw,44px); color:#304461 }
-.av-home nav a { font-weight:615 }
+.av-home nav a { font-weight:600 }
 .av-access { gap:30px }
-.av-home .av-action,.av-home .av-secondary { border-radius:12px; min-height:53px; padding:0 25px; white-space:nowrap }
-.av-home .av-action { color:white; background:linear-gradient(110deg,#1075ff,#074cea); box-shadow:0 6px 16px #065af528 }
-.av-home .av-action:hover { color:white; transform:translateY(-2px); box-shadow:0 9px 24px #065af54d }
-.av-bar .av-action { min-height:44px; padding:0 19px; border-radius:10px }
+.av-home .av-action,.av-home .av-secondary { border-radius:var(--av-radius); min-height:53px; padding:0 25px; white-space:nowrap }
+.av-bar .av-action { min-height:44px; padding:0 19px }
 .av-home .av-menu,.av-home nav .av-action { display:none }
 .av-home .av-secondary { background:#ffffffd9; border:1px solid #c6d4eb; box-shadow:0 3px 8px #133b7d08 }
 .av-secondary svg { color:var(--blue) }
@@ -47,9 +45,9 @@ body:has(.av-home) { margin:0; background:#fff }
   mask-image:linear-gradient(100deg,transparent 43%,#0004 65%,#000)
 }
 .av-lead { display:grid; grid-template-columns:49% 51%; align-items:center; min-height:clamp(515px,44vw,666px); padding-block:clamp(58px,6vw,96px) }
-.av-kicker,.av-label { display:inline-flex; align-items:center; gap:9px; font-weight:720; font-size:14px; color:#0858db }
+.av-kicker,.av-label { display:inline-flex; align-items:center; gap:9px; font-weight:700; font-size:14px; color:#0858db }
 .av-kicker { background:#eaf3ff; border:1px solid #d4e6ff; padding:7px 14px; border-radius:30px }
-.av-home h1 { font-size:clamp(45px,5vw,72px); letter-spacing:-.048em; word-spacing:.105em; font-weight:810; margin:24px 0 0; line-height:1.12 }
+.av-home h1 { font-size:clamp(45px,5vw,72px); letter-spacing:-.048em; word-spacing:.105em; font-weight:800; margin:var(--av-section) 0 0; line-height:1.12 }
 .av-home h1 span { color:var(--blue); background:linear-gradient(95deg,#054af2,#0088fa); background-clip:text; -webkit-text-fill-color:transparent }
 .av-copy p { font-size:clamp(17px,1.34vw,20px); max-width:26em; margin-top:23px; line-height:1.66; letter-spacing:-.012em }
 .av-actions { gap:15px; margin-top:33px }
@@ -70,24 +68,24 @@ body:has(.av-home) { margin:0; background:#fff }
 .av-features p,.av-home dd { margin-top:8px; font-size:15px }
 .av-band { background:linear-gradient(125deg,#f5f9ff,#e6f1ff) }
 .av-pair { display:grid; grid-template-columns:1fr 1fr; gap:9%; align-items:center; padding-block:clamp(60px,7vw,110px) }
-.av-label { margin-bottom:15px; text-transform:uppercase; letter-spacing:.1em; font-size:13px }
-.av-switch,.av-pages { gap:10px; margin:24px 0 }
+.av-label { margin-bottom:15px; text-transform:uppercase; letter-spacing:.1em; font-size:var(--av-caption) }
+.av-switch,.av-pages { gap:10px; margin:var(--av-section) 0 }
 .av-switch button,.av-pages button,.av-choices button { border-radius:10px; background:white; padding-inline:15px; border:1px solid #cedaf0; font-size:14px }
 .av-pages button[data-done=true] { background:#e4f8f3; color:#057463 }
 .av-switch button[aria-pressed=true],.av-pages button[aria-current],.av-choices button[aria-pressed=true] { background:var(--blue); color:white; border-color:var(--blue) }
 .av-demo,.av-home .av-example { padding:clamp(20px,2.6vw,40px); border-radius:24px; background:white; border:1px solid var(--line); box-shadow:0 22px 55px #14397313 }
 .av-demo .av-row { padding-bottom:14px; border-bottom:1px solid var(--line) }
 .av-demo .av-row button { font-size:14px; color:var(--blue) }
-.av-choices { display:flex; align-items:center; margin:16px 0 24px; gap:8px }
+.av-choices { display:flex; align-items:center; margin:16px 0 24px; gap:var(--av-small) }
 .av-choices button { flex:1; padding-inline:4px }
 .av-choices>span { width:24px; display:flex }
-.av-sheet-row { display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-block:12px; font-size:13px }
+.av-sheet-row { display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-block:12px; font-size:var(--av-caption) }
 .av-sheet-row small { display:block; font-size:12px; color:var(--copy) }
 .av-sheet-row .av-choices { margin:0 }
 .av-sheet-row button { min-height:36px; min-width:36px; border-radius:50% }
-.av-tally { display:grid; grid-template-columns:repeat(4,1fr); padding:16px 0; border-radius:12px; background:#f1f6ff; font-size:12px; text-align:center }
+.av-tally { display:grid; grid-template-columns:repeat(4,1fr); padding:var(--av-gap) 0; border-radius:var(--av-radius); background:#f1f6ff; font-size:12px; text-align:center }
 .av-tally strong { display:block; font-size:20px; color:#1458d0 }
-.av-home dt { display:flex; align-items:center; gap:12px; margin-top:20px; font-weight:760 }
+.av-home dt { display:flex; align-items:center; gap:12px; margin-top:20px; font-weight:800 }
 .av-home dt svg { color:var(--blue); flex:none }
 .av-home dd { margin:4px 0 0 32px }
 .av-example strong { font-size:35px; letter-spacing:-.04em }
@@ -99,7 +97,10 @@ body:has(.av-home) { margin:0; background:#fff }
 .av-bars div:last-child span { background:linear-gradient(#0261fc,#71bcff) }
 .av-home #pricing { background:#0a2049; padding:60px 0; color:white }
 .av-home #pricing p { color:#c2d7ff }
-.av-home footer { padding:20px 0 }
+.av-home footer { padding:var(--av-section) 0 }
+.av-home footer small { display:block; color:var(--copy); font-size:var(--av-caption) }
+.av-home footer nav { flex-wrap:wrap; gap:0 var(--av-section); justify-content:flex-end }
+.av-home footer .av-bar { text-align:center }
 @media(max-width:1050px){
   .av-wrap { width:91% }
   .av-lead { grid-template-columns:51% 49% }
@@ -144,11 +145,11 @@ body:has(.av-home) { margin:0; background:#fff }
   .av-home .av-brand { font-size:21px; gap:7px }
   .av-brand img { width:42px }
   .av-kicker { font-size:12px }
-  .av-actions :is(a.av-action,a.av-secondary),.av-switch button { font-size:13px; padding:0 12px; gap:6px; min-height:46px }
+  .av-actions :is(a.av-action,a.av-secondary),.av-switch button { font-size:var(--av-caption); padding:0 12px; gap:6px; min-height:46px }
   .av-home .av-menu { width:30px }
-  .av-demo,.av-home .av-example { padding:16px }
+  .av-demo,.av-home .av-example { padding:var(--av-gap) }
   .av-choices { gap:5px }
-  .av-choices button { gap:5px; font-size:13px }
+  .av-choices button { gap:5px; font-size:var(--av-caption) }
   .av-pages button { padding:0; flex:1 }
   .av-tally { font-size:10px }
   .av-switch { gap:6px; flex-wrap:wrap }

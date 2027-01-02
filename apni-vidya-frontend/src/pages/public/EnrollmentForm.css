@@ -1,0 +1,13 @@
+.enroll-logo { width:72px; height:72px; object-fit:contain; margin-bottom:var(--av-gap) }
+.enroll-icon { color:var(--av-blue); margin-bottom:var(--av-small) }
+.enroll-details {
+  display:grid; gap:var(--av-small); padding:var(--av-gap); margin-top:var(--av-gap);
+  background:#f1f6ff; border-radius:var(--av-radius); color:var(--av-copy);
+}
+.enroll-details strong { color:var(--av-ink) }
+.enroll-inputs { border:0; min-width:0; padding:0; margin:0 }
+.enroll-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--av-gap) }
+.enroll-fields .field-hint:empty { margin:0; height:0 }
+.enroll-fields input[aria-invalid=true] + .field-hint { color:#a41a28 }
+.enroll-trap { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+@media(max-width:600px) { .enroll-fields { grid-template-columns:1fr; gap:0 } }

@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { POST } from '../../utils/api';
-import { BrandMark, ArrowRightIcon, ShieldIcon } from '../../components/common/Icons';
+import { ArrowRight, CircleCheck } from 'lucide-react';
 import { validatePassword, passwordStrength } from '../../utils/helpers';
-import edtechBg from '../../assets/edtech_auth_bg.jpg';
-import './Auth.css';
+import { AuthShell } from './AuthShell';
 
 export function ResetPassword() {
   const { state } = useLocation();
@@ -45,138 +44,73 @@ export function ResetPassword() {
   };
 
   return (
-    <div className="auth-container">
-      {/* Background illustration & ambient glowing orbs */}
-      <div className="auth-bg-layer" style={{ backgroundImage: `url(${edtechBg})` }} />
-      <div className="auth-bg-tint" />
-      <div className="auth-gradient-orb auth-orb-1" />
-      <div className="auth-gradient-orb auth-orb-2" />
-
-      <div className="auth-split">
-        {/* Desktop Left Hero */}
-        <div className="auth-left">
-          <Link to="/" className="auth-brand" style={{ textDecoration: 'none' }}>
-            <div className="auth-brand-icon">
-              <BrandMark size={26} />
-            </div>
-            <h1>Apni Vidya</h1>
-          </Link>
-
-          <div className="auth-hero">
-            <h2>Set your new password.</h2>
-            <p>
-              Enter the six-digit reset code from your email and choose a new password.
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, opacity: 0.9, fontSize: 13 }}>
-            <ShieldIcon size={16} color="#a5b4fc" />
-            <span>A password reset signs you out on all devices</span>
-          </div>
+    <AuthShell>
+      {success ? (
+        <div role="status" style={{ textAlign: 'center' }}>
+          <CircleCheck className="auth-success" size={48} />
+          <h1 style={{ marginBottom: 8 }}>Password Reset!</h1>
+          <p className="muted" style={{ marginBottom: 20 }}>
+            Your password has been successfully updated. Redirecting to sign in...
+          </p>
         </div>
-
-        {/* Right Area */}
-        <div className="auth-right">
-          {/* Mobile Top Brand Header */}
-          <Link to="/" className="mobile-auth-header">
-            <div className="logo-badge">
-              <BrandMark size={26} />
+      ) : (
+        <>
+          <div className="auth-card-header">
+            <h1>Reset Password</h1>
+            <p className="muted">Enter the code from your email within 10 minutes.</p>
+          </div>
+          <form onSubmit={handleSubmit} className="auth-form">
+            {error && <div role="alert" className="auth-error">{error}</div>}
+            <div className="field">
+              <label htmlFor="reset-email">Email address</label>
+              <input id="reset-email" className="inp" type="email" required
+                value={form.email} autoComplete="email" onChange={set('email')} />
             </div>
-            <div className="logo-text">Apni Vidya</div>
-          </Link>
-          <div className="mobile-auth-tagline">Set New Password</div>
-
-          {/* Form Card */}
-          <div className="auth-card-container">
-            <div className="auth-card">
-              {success ? (
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{
-                    width: 60,
-                    height: 60,
-                    borderRadius: 16,
-                    background: '#dcfce7',
-                    color: '#16a34a',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    margin: '0 auto 16px',
-                    fontSize: 28,
-                    fontWeight: 900
-                  }}>
-                    ✓
-                  </div>
-                  <h2 className="h2" style={{ marginBottom: 8 }}>Password Reset!</h2>
-                  <p className="muted" style={{ marginBottom: 20 }}>
-                    Your password has been successfully updated. Redirecting to sign in...
-                  </p>
-                </div>
-              ) : (
+            <div className="field">
+              <label htmlFor="reset-otp">6-Digit Code</label>
+              <input
+                id="reset-otp" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}"
+                className="inp"
+                type="text"
+                value={form.otp}
+                onChange={set('otp')}
+                placeholder="••••••"
+                maxLength={6}
+                style={{ letterSpacing: '0.3em', textAlign: 'center', fontSize: 18, fontWeight: 700 }}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="reset-password">New Password</label>
+              <input
+                id="reset-password"
+                className="inp"
+                type="password"
+                value={form.new_password}
+                onChange={set('new_password')}
+                placeholder="At least 8 characters"
+                autoComplete="new-password"
+              />
+              {form.new_password && (
                 <>
-                  <div className="auth-card-header">
-                    <h2 className="h2">Reset Password</h2>
-                    <p className="muted">Enter the code from your email within 10 minutes.</p>
+                  <div className="pwd-strength" style={{ marginTop: 8 }}>
+                    <div className="pwd-strength-fill" style={{ width: `${pwdPct}%`, background: pwdColor }} />
                   </div>
-                  <form onSubmit={handleSubmit} className="auth-form">
-                    {error && <div role="alert" className="auth-error">{error}</div>}
-                    <div className="field">
-                      <label htmlFor="reset-email">Email address</label>
-                      <input id="reset-email" className="inp" type="email" required
-                        value={form.email} autoComplete="email" onChange={set('email')} />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="reset-otp">6-Digit Code</label>
-                      <input
-                        id="reset-otp" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}"
-                        className="inp"
-                        type="text"
-                        value={form.otp}
-                        onChange={set('otp')}
-                        placeholder="••••••"
-                        maxLength={6}
-                        style={{ letterSpacing: '0.3em', textAlign: 'center', fontSize: 18, fontWeight: 700 }}
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="reset-password">New Password</label>
-                      <input
-                        id="reset-password"
-                        className="inp"
-                        type="password"
-                        value={form.new_password}
-                        onChange={set('new_password')}
-                        placeholder="Min 8 chars, mixed letters & numbers"
-                        autoComplete="new-password"
-                      />
-                      {form.new_password && (
-                        <>
-                          <div className="pwd-strength" style={{ marginTop: 8 }}>
-                            <div className="pwd-strength-fill" style={{ width: `${pwdPct}%`, background: pwdColor }} />
-                          </div>
-                          <div className="field-hint" style={{ color: pwdColor, fontWeight: 600 }}>
-                            {pwdCheck.valid ? 'Strong password' : pwdCheck.message}
-                          </div>
-                        </>
-                      )}
-                    </div>
-                    <button type="submit" className="auth-submit-btn" disabled={loading} style={{ marginTop: 8 }}>
-                      {loading ? 'Resetting...' : 'Reset Password'}
-                      {!loading && <ArrowRightIcon size={16} />}
-                    </button>
-                  </form>
-                  <div className="auth-footer">
-                    <Link to="/forgot-password">Request a new code</Link> &middot; <Link to="/login">Back to Sign In</Link>
+                  <div className="field-hint" role="status" style={{ fontWeight: 600 }}>
+                    {pwdCheck.valid ? 'Strong password' : pwdCheck.message}
                   </div>
                 </>
               )}
             </div>
+            <button type="submit" className="auth-submit-btn" disabled={loading} style={{ marginTop: 8 }}>
+              {loading ? 'Resetting...' : 'Reset Password'}
+              {!loading && <ArrowRight size={16} />}
+            </button>
+          </form>
+          <div className="auth-footer">
+            <Link to="/forgot-password">Request a new code</Link> &middot; <Link to="/login">Back to Sign In</Link>
           </div>
-
-          <div className="auth-bottom-brand-note">
-            © {new Date().getFullYear()} Apni Vidya • Fast, Secure & Reliable
-          </div>
-        </div>
-      </div>
-    </div>
+        </>
+      )}
+    </AuthShell>
   );
 }

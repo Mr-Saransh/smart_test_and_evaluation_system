@@ -31,6 +31,13 @@ async function submitRequest(req, res, next) {
 
     const instituteId = institute.rows[0].id;
 
+    if (batch_id) {
+      const batch = await db.query(
+        'SELECT 1 FROM batches WHERE id=$1 AND institute_id=$2 AND is_active', [batch_id, instituteId]
+      );
+      if (!batch.rows.length) return res.status(400).json({ error: 'Choose an available batch at this institute.' });
+    }
+
     // Check for duplicate pending request
     const existing = await db.query(
       `SELECT id FROM enrollment_requests 
@@ -42,12 +49,14 @@ async function submitRequest(req, res, next) {
     }
 
     const result = await db.query(
-      `INSERT INTO enrollment_requests (institute_id, batch_id, student_name, student_phone, parent_name, parent_phone)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING *`,
-      [instituteId, batch_id || null, student_name, student_phone, parent_name || null, parent_phone || null]
+      `INSERT INTO enrollment_requests (institute_id, batch_id, student_name, student_phone, parent_name, parent_phone, consent_at, form_id)
+       VALUES ($1, $2, $3, $4, $5, $6, now(), $7)
+       ON CONFLICT (form_id) DO NOTHING
+       RETURNING id`,
+      [instituteId, batch_id || null, student_name, student_phone, parent_name || null, parent_phone || null, req.formId]
     );
 
+    if (!result.rows.length) return res.status(409).json({ error: 'This form was already submitted. Contact the institute to check its status.' });
     res.status(201).json({ message: 'Enrollment request submitted', request: result.rows[0] });
   } catch (err) {
     next(err);

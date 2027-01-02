@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowRight, ArrowUpRight, ChartNoAxesCombined, Check, CirclePlay, Menu,
+  ArrowRight, ChartNoAxesCombined, Check, CirclePlay, Menu,
   MonitorCheck, RotateCcw, ScanLine, X, Layers, Target, Trophy, Gauge, TrendingUp,
 } from 'lucide-react'
 import '@fontsource-variable/plus-jakarta-sans'
 import { ExamIllustration } from './ExamIllustration'
+import './Public.css'
 import './Landing.css'
 
 function Brand() {
@@ -34,7 +35,7 @@ function Header() {
       </button>
       <nav id="av-links" aria-label="Main" data-open={open} onClick={() => setOpen(false)}>
         <a href="#features">Features</a><a href="#workflow">How it works</a>
-        <a href="#reports">Analytics</a><a href="#pricing">Pricing</a>
+        <a href="#analytics">Analytics</a><a href="#pricing">Pricing</a>
         <Start />
       </nav>
       <div className="av-access"><a href="/login">Sign in</a><Start /></div>
@@ -130,8 +131,8 @@ function Workflow() {
   </section>
 }
 
-function Reports() {
-  return <section className="av-wrap av-pair" id="reports">
+function Analytics() {
+  return <section className="av-wrap av-pair" id="analytics">
     <div>
       <div className="av-label">Student Analytics</div>
       <h2>What’s behind the score?</h2>
@@ -158,7 +159,7 @@ function Reports() {
 export function Landing() {
   useEffect(() => {
     const anchor = window.location.hash.slice(1)
-    if (anchor) document.getElementById(anchor)?.scrollIntoView({ behavior: 'instant' })
+    if (anchor) document.getElementById(anchor === 'reports' ? 'analytics' : anchor)?.scrollIntoView({ behavior: 'instant' })
   }, [])
   return <div className="av-home" id="top">
     <a href="#content" className="av-skip">Skip to content</a>
@@ -166,7 +167,7 @@ export function Landing() {
     <main id="content">
       <Hero />
       <Workflow />
-      <Reports />
+      <Analytics />
       <section id="solutions" className="av-band">
         <div className="av-wrap av-features" aria-label="Who uses Apni Vidya">
           <article><div><h3>Institute owners</h3><p>Compare participation and results across batches.</p></div></article>
@@ -180,10 +181,15 @@ export function Landing() {
       </div></section>
     </main>
     <footer><div className="av-wrap av-bar">
-      <Brand />
+      <div>
+        <Brand />
+        <small>© {new Date().getFullYear()} Apni Vidya · Agartala, Tripura, India</small>
+      </div>
       <nav aria-label="Footer">
-        <a href="#features">Features</a><a href="#demo">Try the demo</a><a href="#reports">Reports</a>
-        <a href="/login">Sign in</a><a href="/login-admin">Platform administration <ArrowUpRight size={15} /></a>
+        <a href="#analytics">Analytics</a><a href="/login">Sign in</a>
+        <a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a>
+        <a href="mailto:apnividya.in@gmail.com">Contact support</a>
+        <a href="https://www.linkedin.com/company/apnividya/">LinkedIn</a>
       </nav>
     </div></footer>
   </div>

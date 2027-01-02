@@ -13,7 +13,7 @@ import { Portfolio } from './pages/public/Portfolio';
 
 // Auth Pages
 import { Login } from './pages/auth/Login';
-import { AdminLogin } from './pages/auth/AdminLogin';
+import { Policy } from './pages/public/Policy';
 import { Signup } from './pages/auth/Signup';
 import { ForgotPassword } from './pages/auth/ForgotPassword';
 import { ResetPassword } from './pages/auth/ResetPassword';
@@ -74,9 +74,9 @@ export function AppRouter() {
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
-      <Route path="/login-admin" element={<AdminLogin />} />
-      <Route path="/admin-login" element={<AdminLogin />} />
-      <Route path="/admin-portal" element={<AdminLogin />} />
+      <Route path="/admin-portal" element={<Login admin />} />
+      <Route path="/privacy" element={<Policy />} />
+      <Route path="/terms" element={<Policy terms />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />

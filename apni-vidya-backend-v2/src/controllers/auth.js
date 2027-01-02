@@ -57,8 +57,8 @@ async function signup(req, res, next) {
     if (existing.rowCount) return res.status(409).json({ error: 'This email is already in use. Sign in or reset your password.' });
 
     const result = await db.query(
-      `INSERT INTO users (phone, email, password_hash, role, full_name)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO users (phone, email, password_hash, role, full_name, signup_consent_at)
+       VALUES ($1, $2, $3, $4, $5, now())
        RETURNING id, public_id, phone, email, role, full_name, created_at`,
       [cleanPhone, cleanEmail, password_hash, userRole, full_name.trim()]
     );
@@ -217,7 +217,10 @@ async function forgotPassword(req, res, next) {
       `INSERT INTO av_password_resets(user_id,email,digest,expires)
        VALUES ($1,$2,$3,now()+interval '10 minutes')
        ON CONFLICT (user_id) DO UPDATE SET email=excluded.email,digest=excluded.digest,
-         expires=excluded.expires,attempts=0 WHERE av_password_resets.expires <= now()+interval '9 minutes'`,
+         expires=excluded.expires
+       WHERE av_password_resets.expires <= now()+interval '9 minutes'
+         AND (av_password_resets.attempts < 5 OR av_password_resets.last_attempt_at IS NULL
+              OR av_password_resets.last_attempt_at <= now()-interval '10 minutes')`,
       [id, email, digest]
     );
     if (!issued.rowCount) return acknowledge();
@@ -229,7 +232,8 @@ async function forgotPassword(req, res, next) {
         text: 'Your password reset code is ' + code + '. It expires in 10 minutes. Do not share it with anyone.',
       });
     } catch {
-      await db.query('DELETE FROM av_password_resets WHERE user_id=$1 AND digest=$2', [id, digest]);
+      // A delivery failure must not clear earlier verification failures.
+      await db.query('UPDATE av_password_resets SET expires=now() WHERE user_id=$1 AND digest=$2', [id, digest]);
       console.error('[auth] Password reset email delivery failed');
       return res.status(503).json({ error: 'Email delivery is unavailable. Try again later.' });
     }
@@ -243,14 +247,35 @@ async function resetPassword(req, res, next) {
     if (!validatePassword(new_password)) {
       return res.status(400).json({ error: 'Use at least 8 characters with uppercase, lowercase, number and special character.' });
     }
-    const invalid = () => res.status(400).json({ error: 'Invalid or expired code. Request a new one.' });
+    const invalid = () => res.status(400).json({ error: 'Invalid or expired code. After five attempts, wait 10 minutes before requesting a new code.' });
     const { rows: [reset] } = await db.query(
-      `UPDATE av_password_resets r SET attempts=attempts+1
+      `UPDATE av_password_resets r SET
+         attempts=CASE WHEN last_attempt_at IS NULL OR last_attempt_at <= now()-interval '10 minutes'
+                       THEN 1 ELSE attempts+1 END,
+         last_attempt_at=now()
        FROM users u WHERE u.id=r.user_id AND u.is_active AND u.email=r.email AND lower(u.email)=$1
-         AND r.attempts<5 AND r.expires>now()
-       RETURNING r.user_id,r.digest,u.session_version`, [email]
+         AND (r.attempts<5 OR r.last_attempt_at IS NULL OR r.last_attempt_at <= now()-interval '10 minutes')
+         AND r.expires>now()
+       RETURNING r.user_id,r.email,r.digest,r.attempts,u.session_version`, [email]
     );
-    if (!reset || !(await bcrypt.compare(otp, reset.digest))) return invalid();
+    if (!reset) return invalid();
+    if (!(await bcrypt.compare(otp, reset.digest))) {
+      if (reset.attempts === 5) {
+        console.warn('[auth] password_reset_locked', { userId: reset.user_id });
+        try {
+          await getTransporter()?.sendMail({
+            from: process.env.SMTP_USER || process.env.SMTP_EMAIL,
+            to: reset.email,
+            subject: 'Apni Vidya password reset paused',
+            text: 'Five incorrect codes were entered. Password recovery is paused for 10 minutes. '
+              + 'Your password has not been changed by these attempts. If this was not you, contact your institute or platform support. Never share a sign-in or reset code.',
+          });
+        } catch {
+          console.error('[auth] Reset lockout notification failed');
+        }
+      }
+      return invalid();
+    }
     // Updating the password increments the session version and deletes this code in the same statement.
     const result = await db.query(
       `UPDATE users u SET password_hash=$1,must_reset_password=false,updated_at=now()

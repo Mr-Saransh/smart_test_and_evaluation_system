@@ -37,7 +37,7 @@ function triggerAuthExpired() {
 
 /* ─── Core fetch wrapper ─── */
 async function realApi(path, opts = {}) {
-  const token = sessionToken();
+  const token = opts.publicForm ? null : sessionToken();
   const headers = {
     ...(opts.isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -45,6 +45,7 @@ async function realApi(path, opts = {}) {
   };
 
   const fetchOpts = { ...opts, headers };
+  delete fetchOpts.publicForm;
   if (opts.isFormData) {
     delete fetchOpts.isFormData;
   }
@@ -58,8 +59,8 @@ async function realApi(path, opts = {}) {
     }
   }
 
-  const d = await r.json().catch(() => path.startsWith('/auth/') ? null : {});
-  if (!r.ok || (path.startsWith('/auth/') && !d)) {
+  const d = await r.json().catch(() => opts.publicForm || path.startsWith('/auth/') ? null : {});
+  if (!r.ok || ((opts.publicForm || path.startsWith('/auth/')) && !d)) {
     const message = r.status >= 500 && r.status !== 503
       ? 'Service unavailable. Please try again shortly.'
       : d?.details?.[0]?.message || d?.error || 'Request failed. Please try again.';
@@ -73,6 +74,24 @@ async function api(method, path, body) {
     method,
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
+}
+
+// Public enrollment handles feedback inline, without session redirects or transient toasts.
+export async function enrollmentApi(path, body) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    return await realApi(path, {
+      publicForm: true, signal: controller.signal,
+      ...(body && { method: 'POST', body: JSON.stringify(body) }),
+    });
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('The request timed out. Check your connection and try again.');
+    if (!error.status) throw new Error('Could not reach Apni Vidya. Check your connection and try again.');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export const GET = (p) => api('GET', p);

@@ -1,0 +1,4 @@
+.av-policy { color:var(--av-copy); font-size:var(--av-body); line-height:1.7 }
+.av-policy :is(h1,h2) { color:var(--av-ink) }
+.av-policy h2 { font:700 19px/1.35 var(--av-font); margin-top:var(--av-section) }
+.av-policy p { margin-top:var(--av-small) }

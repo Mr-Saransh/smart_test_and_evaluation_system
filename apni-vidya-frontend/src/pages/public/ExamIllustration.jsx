@@ -9,13 +9,13 @@ function Computer() {
     <rect x="13" y="16" width="514" height="314" rx="7" fill="#f1f5fc"/>
     <path d="M20 16H520Q527 16 527 23V62H13V23Q13 16 20 16" fill="url(#navy)" />
     <image href="/favicon.svg" x="30" y="25" width="35" height="26" />
-    <text x="74" y="44" fontSize="15" fill="white" fontWeight="750">Apni Vidya</text>
+    <text x="74" y="44" fontSize="15" fill="white" fontWeight="700">Apni Vidya</text>
     <text x="181" y="44" fontSize="14" fill="white">|　CBT Mock Test</text>
     <g transform="translate(407 26)" fill="white">
       <rect width="102" height="26" rx="7" fill="#fff" opacity=".14" />
       <circle cx="16" cy="13" r="7" fill="none" stroke="white" strokeWidth="1.5" />
       <path d="M16 8v5l3 2" fill="none" stroke="white" strokeWidth="1.5" />
-      <text x="31" y="18" fontSize="13" fontWeight="650">00:42:18</text>
+      <text x="31" y="18" fontSize="13" fontWeight="600">00:42:18</text>
     </g>
     <rect x="28" y="77" width="325" height="238" rx="9" fill="white" />
     <text x="44" y="104" fontSize="14" fontWeight="800" fill="#115ef2">Question 08</text>
@@ -25,11 +25,11 @@ function Computer() {
       <rect width="292" height="30" rx="6" stroke={i===2?'#1d70ff':'#dfe6f1'} fill={i===2?'#edf5ff':'white'} />
       <circle cx="17" cy="15" r="7" fill={i===2?'#146aff':'white'} stroke={i===2?'#146aff':'#96a6be'} />
       {i===2 && <circle cx="17" cy="15" r="3" fill="white" />}
-      <text x="37" y="20" fontSize="14" fontWeight="650">{value}</text>
+      <text x="37" y="20" fontSize="14" fontWeight="600">{value}</text>
     </g>)}
     <g transform="translate(366 77)">
       <rect width="145" height="238" rx="9" fill="white"/>
-      <text x="12" y="27" fontSize="12" fontWeight="750">Question palette</text>
+      <text x="12" y="27" fontSize="12" fontWeight="700">Question palette</text>
       {rows(16).map(i => <g key={i} transform={`translate(${12+i%4*31} ${40+Math.floor(i/4)*33})`}>
         <rect width="25" height="25" rx="5" fill={i===7?'#146aff':i<7?'#d9f8ed':'#f0f3f9'}/>
         <text x="12.5" y="17" fontSize="11" textAnchor="middle" fill={i===7?'white':i<7?'#008461':'#52627f'} fontWeight="700">{i+1}</text>
@@ -89,7 +89,7 @@ export function ExamIllustration() {
     </g>
     <g transform="translate(13 385)" filter="url(#float)">
       <rect width="219" height="151" rx="18" fill="white"/>
-      <text x="18" y="29" fontSize="14" fontWeight="750">Performance</text>
+      <text x="18" y="29" fontSize="14" fontWeight="700">Performance</text>
       <text x="200" y="29" fontSize="11" textAnchor="end" fill="#5d7397">Sample</text>
       <text x="18" y="69" fontSize="31" fontWeight="800">86%</text>
       <g transform="translate(18 78)">

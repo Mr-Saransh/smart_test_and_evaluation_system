@@ -1,9 +1,17 @@
+const { issueForm } = require('../middleware/enrollmentGuard');
 const db = require('../config/db');
 const QRCode = require('qrcode');
 const { v4: uuidv4 } = require('uuid');
 const pay = require('../config/payments');
 const { verifyPaymentSignature } = require('../utils/payments');
 const { sendInstituteSubscriptionReceipt } = require('../services/email');
+
+function validLogo(value) {
+  if (value === undefined || value === '') return true;
+  if (typeof value !== 'string' || value.length > 500 || !URL.canParse(value)) return false;
+  const url = new URL(value);
+  return url.protocol === 'https:' && !url.username && !url.password;
+}
 
 function generateSlug(name) {
   const base = name
@@ -59,7 +67,8 @@ async function computeSubscriptionInfo(inst) {
 
 async function create(req, res, next) {
   try {
-    const { name, address, city, state, pincode } = req.body;
+    const { name, address, city, state, pincode, logo_url } = req.body;
+    if (!validLogo(logo_url)) return res.status(400).json({ error: 'Enter a public HTTPS logo URL or leave it blank.' });
 
     if (typeof name !== 'string' || !name.trim() || name.trim().length > 255) {
       return res.status(400).json({ error: 'Enter an institute name of up to 255 characters.' });
@@ -71,10 +80,10 @@ async function create(req, res, next) {
     const qrCodeData = await QRCode.toDataURL(enrollmentUrl, { width: 400, margin: 2 });
 
     const result = await db.query(
-      `INSERT INTO institutes (admin_id, name, address, city, state, pincode, enrollment_slug, qr_code_data, trial_ends_at, subscription_status, plan_price_per_student)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW() + INTERVAL '7 days', 'trial', 80)
+      `INSERT INTO institutes (admin_id, name, address, city, state, pincode, enrollment_slug, qr_code_data, trial_ends_at, subscription_status, plan_price_per_student, logo_url)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW() + INTERVAL '7 days', 'trial', 80, $9)
        RETURNING *`,
-      [req.user.id, name.trim(), address || null, city || null, state || null, pincode || null, slug, qrCodeData]
+      [req.user.id, name.trim(), address || null, city || null, state || null, pincode || null, slug, qrCodeData, logo_url || null]
     );
 
     const inst = result.rows[0];
@@ -146,7 +155,8 @@ async function getMyInstitute(req, res, next) {
 async function update(req, res, next) {
   try {
     const { id } = req.params;
-    const { name, address, city, state, pincode } = req.body;
+    const { name, address, city, state, pincode, logo_url } = req.body;
+    if (!validLogo(logo_url)) return res.status(400).json({ error: 'Enter a public HTTPS logo URL or leave it blank.' });
 
     const institute = await db.query(
       'SELECT * FROM institutes WHERE id = $1 AND admin_id = $2',
@@ -172,10 +182,11 @@ async function update(req, res, next) {
            state = COALESCE($4, state),
            pincode = COALESCE($5, pincode),
            qr_code_data = COALESCE($6, qr_code_data),
+           logo_url = NULLIF(COALESCE($9, logo_url), ''),
            updated_at = now()
        WHERE id = $7 AND admin_id = $8
        RETURNING *`,
-      [name, address, city, state, pincode, qrCodeData, id, req.user.id]
+      [name, address, city, state, pincode, qrCodeData, id, req.user.id, logo_url]
     );
 
     const updatedInst = result.rows[0];
@@ -226,12 +237,20 @@ async function getBySlug(req, res, next) {
     }
 
     const batches = await db.query(
-      'SELECT id, name, description FROM batches WHERE institute_id = $1 AND is_active = true',
+      'SELECT id, name, description, start_date, end_date FROM batches WHERE institute_id = $1 AND is_active = true ORDER BY name',
       [result.rows[0].id]
     );
 
-    res.json({
+    const courses = await db.query(
+      `SELECT c.name, c.description, c.batch_id, c.duration_days, c.fee_amount, c.fee_currency
+       FROM courses c WHERE c.institute_id=$1 AND c.is_active AND (c.batch_id IS NULL OR EXISTS (
+         SELECT FROM batches b WHERE b.id=c.batch_id AND b.institute_id=c.institute_id AND b.is_active
+       )) ORDER BY c.name`, [result.rows[0].id]
+    );
+    res.set('Cache-Control', 'no-store').json({
       ...result.rows[0],
+      form_token: issueForm(slug),
+      courses: courses.rows,
       institute: result.rows[0],
       batches: batches.rows,
     });

@@ -23,6 +23,13 @@ describe('health & security headers', () => {
     expect(res.headers['content-security-policy']).toBeDefined();
   });
 
+  test.each(['/enroll/example', '/admin-portal', '/superadmin/institutes'])('protects the document at %s', async path => {
+    const res = await request(app).get(path);
+    expect(res.headers['x-robots-tag']).toMatch(/noindex/);
+    expect(res.headers['x-frame-options']).toBe('DENY');
+    expect(res.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+  });
+
   test('per-user rate-limit headers are exposed', async () => {
     const res = await request(app).get('/api/health');
     expect(res.headers['ratelimit-limit']).toBeDefined();

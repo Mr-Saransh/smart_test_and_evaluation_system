@@ -1,12 +1,11 @@
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { POST, sessionRemembered } from '../../utils/api';
 import { validatePassword, passwordStrength } from '../../utils/helpers';
 import { ROLE_HOME } from '../../utils/constants';
-import { BrandMark, ArrowRightIcon } from '../../components/common/Icons';
-import edtechBg from '../../assets/edtech_auth_bg.jpg';
-import './Auth.css';
+import { ArrowRight } from 'lucide-react';
+import { AuthShell } from './AuthShell';
 
 export function ChangePassword() {
   const { user, login } = useAuth();
@@ -44,97 +43,76 @@ export function ChangePassword() {
   };
 
   return (
-    <div className="auth-container" style={{ justifyContent: 'center', alignItems: 'center' }}>
-      {/* Background illustration & ambient glowing orbs */}
-      <div className="auth-bg-layer" style={{ backgroundImage: `url(${edtechBg})` }} />
-      <div className="auth-bg-tint" />
-      <div className="auth-gradient-orb auth-orb-1" />
-      <div className="auth-gradient-orb auth-orb-2" />
-
-      <div style={{ width: '100%', maxWidth: 460, margin: '0 auto', padding: '24px 16px', position: 'relative', zIndex: 1 }}>
-        <Link to="/" className="mobile-auth-header" style={{ display: 'flex', marginBottom: 16 }}>
-          <div className="logo-badge">
-            <BrandMark size={26} />
-          </div>
-          <div className="logo-text">Apni Vidya</div>
-        </Link>
-
-        <div className="auth-card">
-          <div className="auth-card-header">
-            <h2 className="h2">
-              {isForced ? 'Set Your Password' : 'Change Password'}
-            </h2>
-            <p className="muted">
-              {isForced
-                ? 'Your account requires a password update before proceeding.'
-                : 'Update your password to keep your account secure'}
-            </p>
-          </div>
-          <form onSubmit={handleSubmit} className="auth-form">
-            {error && <div role="alert" className="auth-error">{error}</div>}
-
-            {!isForced && (
-              <div className="field">
-                <label htmlFor="cp-current">Current Password</label>
-                <input
-                  id="cp-current"
-                  className="inp"
-                  type="password"
-                  value={form.current_password}
-                  onChange={set('current_password')}
-                  placeholder="Enter current password"
-                  autoComplete="current-password"
-                />
-              </div>
-            )}
-
-            <div className="field">
-              <label htmlFor="cp-new">New Password</label>
-              <input
-                id="cp-new"
-                className="inp"
-                type="password"
-                value={form.new_password}
-                onChange={set('new_password')}
-                placeholder="Min 8 chars, uppercase, lowercase, number, symbol"
-                autoComplete="new-password"
-              />
-              {form.new_password && (
-                <>
-                  <div className="pwd-strength" style={{ marginTop: 8 }}>
-                    <div className="pwd-strength-fill" style={{ width: `${pwdPct}%`, background: pwdColor }} />
-                  </div>
-                  <div className="field-hint" style={{ color: pwdColor, fontWeight: 600 }}>
-                    {pwdCheck.valid ? 'Strong password' : pwdCheck.message}
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div className="field">
-              <label htmlFor="cp-confirm">Confirm New Password</label>
-              <input
-                id="cp-confirm"
-                className="inp"
-                type="password"
-                value={form.confirm}
-                onChange={set('confirm')}
-                placeholder="Re-enter new password"
-                autoComplete="new-password"
-              />
-            </div>
-
-            <button type="submit" className="auth-submit-btn" disabled={loading} style={{ marginTop: 8 }}>
-              {loading ? 'Updating Password...' : 'Update Password'}
-              {!loading && <ArrowRightIcon size={16} />}
-            </button>
-          </form>
-        </div>
-
-        <div className="auth-bottom-brand-note">
-          © {new Date().getFullYear()} Apni Vidya • Fast, Secure & Reliable
-        </div>
+    <AuthShell>
+      <div className="auth-card-header">
+        <h1>
+          {isForced ? 'Set Your Password' : 'Change Password'}
+        </h1>
+        <p className="muted">
+          {isForced
+            ? 'Your account requires a password update before proceeding.'
+            : 'Update your password to keep your account secure'}
+        </p>
       </div>
-    </div>
+      <form onSubmit={handleSubmit} className="auth-form">
+        {error && <div role="alert" className="auth-error">{error}</div>}
+
+        {!isForced && (
+          <div className="field">
+            <label htmlFor="cp-current">Current Password</label>
+            <input
+              id="cp-current"
+              className="inp"
+              type="password"
+              value={form.current_password}
+              onChange={set('current_password')}
+              placeholder="Enter current password"
+              autoComplete="current-password"
+            />
+          </div>
+        )}
+
+        <div className="field">
+          <label htmlFor="cp-new">New Password</label>
+          <input
+            id="cp-new"
+            className="inp"
+            type="password"
+            value={form.new_password}
+            onChange={set('new_password')}
+            placeholder="At least 8 characters"
+            autoComplete="new-password"
+          />
+          {form.new_password && (
+            <>
+              <div className="pwd-strength" style={{ marginTop: 8 }}>
+                <div className="pwd-strength-fill" style={{ width: `${pwdPct}%`, background: pwdColor }} />
+              </div>
+              <div className="field-hint" role="status" style={{ fontWeight: 600 }}>
+                {pwdCheck.valid ? 'Strong password' : pwdCheck.message}
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="field">
+          <label htmlFor="cp-confirm">Confirm New Password</label>
+          <input
+            id="cp-confirm"
+            className="inp"
+            type="password"
+            value={form.confirm}
+            onChange={set('confirm')}
+            placeholder="Re-enter new password"
+            autoComplete="new-password"
+          />
+        </div>
+
+        <button type="submit" className="auth-submit-btn" disabled={loading} style={{ marginTop: 8 }}>
+          {loading ? 'Updating Password...' : 'Update Password'}
+          {!loading && <ArrowRight size={16} />}
+        </button>
+      </form>
+    </AuthShell>
   );
 }

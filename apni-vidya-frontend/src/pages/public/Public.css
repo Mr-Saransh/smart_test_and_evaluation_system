@@ -1,0 +1,29 @@
+:root {
+  --av-ink:#091c42;
+  --av-copy:#495e7e;
+  --av-blue:#0959e5;
+  --av-hover:#0748bd;
+  --av-line:#dfe7f4;
+  --av-font:'Plus Jakarta Sans Variable',system-ui,sans-serif;
+  --av-caption:13px;
+  --av-body:16px;
+  --av-title:clamp(24px,4vw,30px);
+  --av-display:clamp(32px,3.3vw,47px);
+  --av-small:8px;
+  --av-gap:16px;
+  --av-section:24px;
+  --av-radius:12px;
+  --av-shadow:0 6px 16px #065af528;
+}
+.av-home .av-action, .auth-container .auth-submit-btn {
+  background:var(--av-blue);
+  color:white;
+  box-shadow:var(--av-shadow);
+  border-radius:var(--av-radius);
+  font-weight:700;
+}
+.av-home .av-action:hover, .auth-container .auth-submit-btn:hover {
+  color:white;
+  background:var(--av-hover);
+  box-shadow:0 9px 24px #065af54d;
+}

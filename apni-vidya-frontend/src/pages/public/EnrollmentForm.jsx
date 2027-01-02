@@ -1,152 +1,165 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { GET, POST, toast } from '../../utils/api';
-import { CheckCircleIcon } from '../../components/common/Icons';
+import { CircleCheck, GraduationCap } from 'lucide-react';
+import { enrollmentApi } from '../../utils/api';
+import { isMobile, mobileDigits, mobileMessage } from '../../utils/mobile';
+import { AuthShell, Consent } from '../auth/AuthShell';
+import './EnrollmentForm.css';
 
 export function EnrollmentForm() {
   const { slug } = useParams();
-  const [searchParams] = useSearchParams();
-  const batchParam = searchParams.get('batch') || searchParams.get('batch_id') || '';
+  const [params] = useSearchParams();
+  const batch = params.get('batch') || params.get('batch_id') || '';
+  return <Enrollment key={slug + '/' + batch} slug={encodeURIComponent(slug)} initialBatch={batch} />;
+}
 
+function InstituteDetails({ institute, batch }) {
+  const [brokenLogo, setBrokenLogo] = useState(false);
+  const courses = (institute.courses || []).filter(c => !batch || !c.batch_id || c.batch_id === batch.id);
+  const location = [institute.city, institute.state].filter(Boolean).join(', ');
+  return <header className="auth-card-header">
+    {institute.logo_url && !brokenLogo
+      ? <img className="enroll-logo" referrerPolicy="no-referrer" src={institute.logo_url} alt="" onError={() => setBrokenLogo(true)} />
+      : <GraduationCap className="enroll-icon" size={34} aria-hidden="true" />}
+    <h1>Enroll at {institute.name}</h1>
+    {location && <p className="muted">{location}</p>}
+    <div className="enroll-details">
+      {batch && <p><strong>{batch.name}</strong>{batch.description && ' · ' + batch.description}</p>}
+      {batch?.start_date && <p>Starts {batch.start_date.slice(0, 10)}{batch.end_date && ' · Ends ' + batch.end_date.slice(0, 10)}</p>}
+      {courses.map((course, index) => <div key={index}>
+        <strong>{course.name}</strong>
+        {course.duration_days > 0 && ' · ' + course.duration_days + ' days'}
+        {course.fee_amount > 0 && ' · ' + (course.fee_currency || 'INR') + ' ' + course.fee_amount.toLocaleString('en-IN')}
+        {course.description && <p>{course.description}</p>}
+      </div>)}
+      <p>Confirm course availability, dates and fees with {institute.name} before joining.</p>
+    </div>
+  </header>;
+}
+
+function Enrollment({ slug, initialBatch }) {
   const [institute, setInstitute] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [refresh, setRefresh] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
   const [form, setForm] = useState({
-    student_name: '', student_phone: '',
-    parent_name: '', parent_phone: '', batch_id: batchParam,
+    student_name: '', student_phone: '', parent_name: '', parent_phone: '',
+    batch_id: initialBatch, consent: false,
   });
+  const batches = institute?.batches || [];
+  const batch = batches.find(item => item.id === form.batch_id);
 
   useEffect(() => {
-    GET(`/institutes/enroll/${slug}`)
-      .then((data) => {
-        setInstitute(data);
-        if (batchParam) {
-          setForm(prev => ({ ...prev, batch_id: batchParam }));
-        }
-      })
-      .catch(() => setError('Institute not found or enrollment link is invalid.'))
-      .finally(() => setLoading(false));
-  }, [slug, batchParam]);
+    let active = true;
+    enrollmentApi('/institutes/enroll/' + slug).then(data => {
+      if (!active) return;
+      if (!data.name || !data.form_token) throw new Error('Could not load the enrollment form. Try again.');
+      setInstitute(data);
+    }).catch(err => {
+      if (active) setError(err.status === 404 ? 'Institute not found. Check your enrollment link with the institute.' : err.message);
+    });
+    return () => { active = false; };
+  }, [slug, refresh]);
 
-  const set = (k) => (e) => setForm(prev => ({
-    ...prev,
-    [k]: (k === 'student_phone' || k === 'parent_phone')
-      ? e.target.value.replace(/\D/g, '').slice(0, 10)
-      : e.target.value
-  }));
+  function renew() {
+    setError('');
+    setInstitute(null);
+    setRefresh(value => value + 1);
+  }
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!form.student_name || !form.student_phone) {
-      toast('Student name and phone are required'); return;
-    }
+  const set = key => event => {
+    const value = event.target.value;
+    setForm(current => ({ ...current, [key]: key.endsWith('_phone') ? mobileDigits(value) : value }));
+    setError('');
+  };
+
+  async function submit(event) {
+    event.preventDefault();
+    if (submitting) return;
+    if (form.student_name.trim().length < 2) return setError('Enter the student’s full name.');
+    if (!isMobile(form.student_phone)) return setError('Student phone — ' + mobileMessage);
+    if (form.parent_phone && !isMobile(form.parent_phone)) return setError('Parent phone — ' + mobileMessage);
+    if (form.batch_id && !batch) return setError('This batch is unavailable. Choose another batch or clear your selection.');
+    if (!form.consent) return setError('Review the consent statement and check the box to continue.');
+
     setSubmitting(true);
+    setError('');
     try {
-      await POST(`/enrollment/request/${slug}`, form);
+      const website = event.currentTarget.elements.website.value;
+      const result = await enrollmentApi('/enrollment/request/' + slug, { ...form, website, form_token: institute.form_token });
+      if (!result.request?.id) throw new Error('We could not confirm your request. Try again or contact the institute.');
       setSubmitted(true);
     } catch (err) {
-      toast(err.message || 'Failed to submit enrollment request');
+      if (err.status === 410) renew();
+      else setError(err.message);
     } finally {
       setSubmitting(false);
     }
-  };
-
-  if (loading) {
-    return (
-      <div className="error-page">
-        <div className="skeleton" style={{ width: 200, height: 32 }} />
-        <div className="skeleton" style={{ width: 300, height: 20, marginTop: 12 }} />
-      </div>
-    );
   }
 
-  if (error) {
-    return (
-      <div className="error-page">
-        <div style={{ width: 64, height: 64, borderRadius: 16, background: 'var(--color-error-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>⚠️</div>
-        <h2 className="h2">{error}</h2>
-        <p className="muted">Please check the QR code or enrollment link and try again.</p>
-      </div>
-    );
-  }
+  if (!institute) return <AuthShell>
+    {error ? <>
+      <p role="alert" className="auth-error">{error}</p>
+      <button className="auth-submit-btn" onClick={renew}>Try again</button>
+    </> : <p role="status">Loading enrollment form…</p>}
+  </AuthShell>;
 
-  if (submitted) {
-    return (
-      <div className="error-page animate-fade-in">
-        <div style={{ width: 64, height: 64, borderRadius: 16, background: 'var(--color-success-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <CheckCircleIcon size={32} color="var(--color-success)" />
-        </div>
-        <h2 style={{ fontSize: 24, fontWeight: 800, fontFamily: 'var(--font-heading)' }}>Enrollment Submitted</h2>
-        <p className="muted" style={{ maxWidth: 400, fontSize: 15 }}>
-          Your enrollment request for <strong>{institute?.name}</strong> has been submitted.
-          You will receive a confirmation once it is approved by the institute.
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg-primary)', padding: '32px 16px' }}>
-      <div style={{ maxWidth: 520, margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: 32 }}>
-          <div className="fx" style={{ justifyContent: 'center', gap: 10, marginBottom: 12 }}>
-            <img src="/favicon.svg" width="36" height="28" alt="" />
-            <span style={{ fontSize: 20, fontWeight: 800, fontFamily: 'var(--font-heading)' }}>Apni Vidya</span>
-          </div>
-          <h1 style={{ fontSize: 24, fontWeight: 800, fontFamily: 'var(--font-heading)', marginBottom: 8 }}>
-            Enroll at {institute?.name || institute?.institute?.name}
-          </h1>
-          {(institute?.city || institute?.institute?.city) && (
-            <p className="muted">
-              {[institute?.city || institute?.institute?.city, institute?.state || institute?.institute?.state].filter(Boolean).join(', ')}
-            </p>
-          )}
-        </div>
-
-        <div className="card" style={{ padding: 28 }}>
-          <form onSubmit={handleSubmit}>
-            <div className="field">
-              <label>Student Full Name *</label>
-              <input className="inp" value={form.student_name} onChange={set('student_name')} placeholder="Enter student's full name" required />
-            </div>
-            <div className="field">
-              <label>Student Phone Number *</label>
-              <input className="inp" type="tel" value={form.student_phone} onChange={set('student_phone')} placeholder="10-digit mobile number" required />
-            </div>
-            <div className="field">
-              <label>Parent/Guardian Name</label>
-              <input className="inp" value={form.parent_name} onChange={set('parent_name')} placeholder="Enter parent's name" />
-            </div>
-            <div className="field">
-              <label>Parent Phone Number</label>
-              <input className="inp" type="tel" value={form.parent_phone} onChange={set('parent_phone')} placeholder="Parent's mobile number" />
-            </div>
-            {(institute?.batches || institute?.institute?.batches)?.length > 0 && (
-              <div className="field">
-                <div className="fxb" style={{ marginBottom: 6 }}>
-                  <label style={{ marginBottom: 0 }}>Target Batch</label>
-                  {form.batch_id && (
-                    <span className="badge" style={{ background: 'var(--color-primary-bg)', color: 'var(--color-primary)', fontSize: 11 }}>
-                      Pre-selected
-                    </span>
-                  )}
-                </div>
-                <select className="sel w-full" value={form.batch_id} onChange={set('batch_id')}>
-                  <option value="">Choose a batch</option>
-                  {(institute?.batches || institute?.institute?.batches || []).map(b => (
-                    <option key={b.id} value={b.id}>{b.name}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-            <button type="submit" className="btn bp btn-full" disabled={submitting} style={{ height: 44, marginTop: 8 }}>
-              {submitting ? 'Submitting...' : 'Submit Enrollment Request'}
-            </button>
-          </form>
-        </div>
-      </div>
+  if (submitted) return <AuthShell>
+    <div role="status">
+      <CircleCheck className="auth-success" size={48} />
+      <h1>Enrollment request received</h1>
+      <p className="muted">{institute.name} will review your request{batch && ' for ' + batch.name}. Admission is pending. Contact the institute for approval status and sign-in details.</p>
     </div>
-  );
+  </AuthShell>;
+
+  return <AuthShell wide>
+    <InstituteDetails institute={institute} batch={batch} />
+    <form onSubmit={submit} noValidate>
+      <fieldset className="enroll-inputs" disabled={submitting}>
+        {refresh > 0 && <p role="status">Form renewed. Check your details and submit again.</p>}
+        {(batches.length > 0 || form.batch_id) && <div className="field">
+          <label htmlFor="batch-id">Batch</label>
+          <select id="batch-id" className="inp" value={form.batch_id} onChange={set('batch_id')}>
+            <option value="">Ask the institute to assign a batch</option>
+            {form.batch_id && !batch && <option disabled value={form.batch_id}>Batch unavailable</option>}
+            {batches.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </div>}
+        <div className="enroll-fields">
+          {['student', 'parent'].map(person => {
+            const required = person === 'student';
+            const label = required ? 'Student' : 'Parent or guardian';
+            const name = person + '_name';
+            const phone = person + '_phone';
+            const invalid = Boolean(form[phone] && !isMobile(form[phone]));
+            return <div key={person}>
+              <div className="field">
+                <label htmlFor={name}>{label} full name {required && '*'}</label>
+                <input className="inp" id={name} maxLength={120} required={required} autoComplete={'section-' + person + ' name'}
+                  value={form[name]} onChange={set(name)} />
+              </div>
+              <div className="field">
+                <label htmlFor={phone}>{label} phone number {required && '*'}</label>
+                <input className="inp" type="tel" id={phone} inputMode="numeric" required={required}
+                  autoComplete={'section-' + person + ' tel'} value={form[phone]} onChange={set(phone)}
+                  aria-invalid={invalid} aria-describedby={phone + '-hint'} placeholder="10-digit mobile number" />
+                <small id={phone + '-hint'} className="field-hint" aria-live="polite">{invalid && mobileMessage}</small>
+              </div>
+            </div>;
+          })}
+        </div>
+        <label className="enroll-trap" aria-hidden="true">Leave blank
+          <input name="website" type="text" tabIndex={-1} autoComplete="off" />
+        </label>
+        <Consent checked={form.consent} onChange={consent => { setForm(prev => ({ ...prev, consent })); setError(''); }}>
+          I am the adult student or their parent or legal guardian. I agree to Apni Vidya and {institute.name} using these details to review this request, contact us and create accounts if approved.
+        </Consent>
+      </fieldset>
+      {error && <div className="auth-error" role="alert">{error}</div>}
+      <button type="submit" className="auth-submit-btn" disabled={submitting}>
+        {submitting ? 'Submitting…' : 'Submit Enrollment Request'}
+      </button>
+    </form>
+  </AuthShell>;
 }

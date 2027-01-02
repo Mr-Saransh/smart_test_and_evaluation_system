@@ -5,8 +5,10 @@ const { authenticate, authorize } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
 const { enrollmentSchema } = require('../schemas/misc');
 
+const { limitEnrollment, checkForm } = require('../middleware/enrollmentGuard');
+
 // Public: student/parent submits enrollment form after scanning QR
-router.post('/request/:slug', validate(enrollmentSchema), enrollment.submitRequest);
+router.post('/request/:slug', limitEnrollment, validate(enrollmentSchema), checkForm, enrollment.submitRequest);
 
 // Protected: institute views and manages enrollment requests
 router.get(

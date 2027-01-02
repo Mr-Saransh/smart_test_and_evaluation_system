@@ -7,7 +7,7 @@ const email = 'trial@example.org';
 const phone = '9123456789';
 const password = 'TrialPass1!';
 const new_password = 'AnotherPass2!';
-const signup = { email, phone, password, full_name: 'Trial User' };
+const signup = { consent: true, email, phone, password, full_name: 'Trial User' };
 const post = (path, body, token) => {
   const call = api.post('/api/auth/' + path).send(body);
   return token ? call.set('Authorization', 'Bearer ' + token) : call;
@@ -24,7 +24,7 @@ before(async () => {
 after(async () => env?.close());
 
 test('upgrade 017 with existing records, preserve IDs and skip unrelated migrations', async () => {
-  assert.deepEqual(env.upgraded, ['018_identity','023_email_recovery']);
+  assert.deepEqual(env.upgraded, ['018_identity','023_email_recovery','024_public_forms']);
   const result = await db.query('SELECT public_id,institute_code FROM users JOIN institutes ON admin_id=users.id');
   assert.match(result.rows[0].public_id, /^\d{6}$/);
   assert.match(result.rows[0].institute_code, /^AVB\d{3,}$/);
@@ -33,6 +33,7 @@ test('upgrade 017 with existing records, preserve IDs and skip unrelated migrati
 });
 
 test('trial signup, session restore, duplicate email and seven-day institute creation', async () => {
+  await post('signup', { ...signup, consent: false }).expect(400);
   const { body } = await post('signup', signup).expect(201);
   token = body.token;
   assert.match(body.user.public_id, /^\d{6}$/);
@@ -42,6 +43,12 @@ test('trial signup, session restore, duplicate email and seven-day institute cre
     .send({ name: 'Example Institute' }).expect(201)).body;
   assert.equal(inst.subscription.trial_days_left, 7);
   assert.equal(inst.subscription.status, 'trial');
+  const profile = data => api.put('/api/institutes/' + inst.id).set('Authorization', 'Bearer ' + token).send(data);
+  await profile({ logo_url: 'http://example.org/logo.png' }).expect(400);
+  await profile({ logo_url: 'https://example.org/logo.png' }).expect(200);
+  const publicForm = await api.get('/api/institutes/enroll/' + inst.enrollment_slug).expect(200);
+  assert.equal(publicForm.body.logo_url, 'https://example.org/logo.png');
+  assert.equal((await profile({ logo_url: '' }).expect(200)).body.logo_url, null);
   id = { public_id: body.user.public_id, institute_code: inst.institute_code };
   assert.match(id.institute_code, /^AVB\d{3,}$/);
   assert.equal((await me(token)).body.institute_code, inst.institute_code);
@@ -96,7 +103,7 @@ test('recovery is email-only and reports missing or failed delivery without reta
   await post('forgot', { email }).expect(503);
   await post('login/otp', id).expect(503);
   mail.fail = false;
-  assert.equal((await db.query('SELECT * FROM av_password_resets')).rows.length, 0);
+  assert.equal((await db.query('SELECT * FROM av_password_resets WHERE expires>now()')).rows.length, 0);
   assert.equal((await db.query('SELECT * FROM av_login_codes')).rows.length, 0);
 });
 
@@ -106,10 +113,23 @@ test('reset cooldown, expiry, attempt cap, replay prevention and session revocat
   assert.deepEqual((await post('forgot', { email }).expect(200)).body, unknown.body);
   await post('forgot', { email }).expect(200);
   assert.equal(mail.messages.length, count + 1);
-  for (let i = 0; i < 5; i++) await post('reset', { email, otp: '000000', new_password }).expect(400);
-  await post('reset', { email, otp: lastCode(), new_password }).expect(400);
-  await db.query("UPDATE av_password_resets SET expires=now()-interval '1 minute', attempts=0");
-  await post('reset', { email, otp: lastCode(), new_password }).expect(400);
+  for (let i = 0; i < 5; i++) {
+    if (i === 2) {
+      await db.query("UPDATE av_password_resets SET expires=now()+interval '8 minutes'");
+      await post('forgot', { email }).expect(200);
+      assert.equal(mail.messages.length, count + 2);
+    }
+    await post('reset', { email, otp: '000000', new_password }).set('X-Forwarded-For', '192.0.2.' + i).expect(400);
+  }
+  const replacementCode = mail.messages[count + 1].text.match(/\d{6}/)[0];
+  assert.equal(mail.messages[count + 2].to, email);
+  assert.match(mail.messages[count + 2].subject, /reset paused/);
+  await db.query("UPDATE av_password_resets SET expires=now()+interval '8 minutes'");
+  await post('forgot', { email }).expect(200);
+  assert.equal(mail.messages.length, count + 3);
+  await post('reset', { email, otp: replacementCode, new_password }).expect(400);
+  await db.query("UPDATE av_password_resets SET expires=now()-interval '1 minute', last_attempt_at=now()-interval '11 minutes'");
+  await post('reset', { email, otp: replacementCode, new_password }).expect(400);
   await post('forgot', { email: email.toUpperCase() }).expect(200);
   const data = { email, otp: lastCode(), new_password };
   await post('reset', data).expect(200);
@@ -164,4 +184,33 @@ test('temporary student password, sibling phone, profile setup and all role dash
 test('remaining non-auth migrations can be applied later', async () => {
   assert.equal((await env.finish()).length, 4);
   await checkDashboards();
+});
+
+test('public enrollment validates consent, institute, ticket, phone and per-address limit', async () => {
+  const batch = await db.query(`INSERT INTO batches (name,institute_id) SELECT 'Math',id FROM institutes
+    WHERE enrollment_slug='existing' RETURNING id, institute_id`);
+  const { id: batch_id, institute_id } = batch.rows[0];
+  await db.query("INSERT INTO courses (name,institute_id,batch_id) VALUES ('Algebra',$1,$2)", [institute_id,batch_id]);
+  const { body } = await api.get('/api/institutes/enroll/existing').expect(200);
+  assert.equal(body.city, 'Agartala');
+  assert.equal(body.courses[0].name, 'Algebra');
+  const data = { student_name: 'Example', student_phone: '+919123456789', consent: true, batch_id, form_token: body.form_token };
+  const send = changes => api.post('/api/enrollment/request/existing').send({ ...data, ...changes });
+  await send({ consent: false }).expect(400);
+  await send({ website: 'spam' }).expect(400);
+  await send({ student_phone: '123' }).expect(400);
+  await send({ parent_phone: '123' }).expect(400);
+  await send({ form_token: 'expired' }).expect(410);
+  await new Promise(resolve => setTimeout(resolve, 1050));
+  await send({ batch_id: require('node:crypto').randomUUID() }).expect(400);
+  await send({}).expect(201);
+  await send({ student_phone: '9876543210' }).expect(409);
+  await send({ student_phone: '9123456789' }).expect(409);
+  await send({}).expect(409);
+  await send({}).expect(429).expect('Retry-After', /^\d+$/);
+  await send({}).set('X-Forwarded-For','192.0.2.101').expect(409);
+  const result = await db.query('SELECT * FROM enrollment_requests');
+  assert.equal(result.rows.length, 1);
+  assert.equal(result.rows[0].student_phone, '9123456789');
+  assert.ok(result.rows[0].consent_at);
 });
